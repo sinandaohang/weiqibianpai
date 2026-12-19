@@ -1,3 +1,4 @@
+import { neonEvents } from './neon-events'
 import { createClient } from '@supabase/supabase-js'
 
 export const auth =
@@ -21,6 +22,8 @@ export async function eventApi(owner, method = 'GET', body) {
   if (error || !session?.access_token || session.user.id !== owner) {
     throw Object.assign(Error('登录状态已变化，请重新登录'), { status: 401 })
   }
+  if (NEON_DATA_API)
+    return neonEvents(NEON_DATA_API, session.access_token, owner, method, body)
   const res = await fetch('/api/events', {
     method,
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },

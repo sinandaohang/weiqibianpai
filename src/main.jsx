@@ -191,7 +191,8 @@ function App({ user, account }) {
       setError('')
       open(list)
     } catch (e) {
-      setError(e.status === 401 ? 'login' : e.status === 502 ? 'auth' : 'db')
+      if (current) return toast(e.message || '暂时无法连接云端')
+      setError(e.status === 401 ? 'login' : e.status === 502 ? '暂时无法连接 Supabase 账号服务。' : e.message || '暂时无法读取 Neon 赛事。')
     }
   }
   useEffect(() => {
@@ -409,14 +410,16 @@ function App({ user, account }) {
           {error === 'login' ? (
             <>
               <p>登录已失效，请退出当前账号后重新登录。</p>
-              <Btn onClick={account}>账号管理</Btn>
+              <Btn onClick={account}>账号管理</Btn>{' '}
+              <Btn onClick={() => start(true)}>进入本机工作区</Btn>
             </>
           ) : error ? (
             <>
               <p>
-                {error === 'auth' ? '暂时无法连接 Supabase 账号服务。' : '暂时无法读取 Neon 赛事。'}
+                {error}
                 可重试或进入独立的本机工作区，本机数据不会自动上传。
               </p>
+              <Btn onClick={account}>账号管理</Btn>{' '}
               <Btn onClick={() => start(true)}>进入本机工作区</Btn>{' '}
               <Btn className="primary" onClick={() => start()}>
                 重试连接
@@ -450,6 +453,7 @@ function App({ user, account }) {
             ))}
           </nav>
           <div className="bottom">
+            {local && user && <Btn disabled={busy} icon="cloud" onClick={() => start(false)}>重连云端</Btn>}
             <Btn icon="people" onClick={account}>
               {user ? <span className="email">{user.email}</span> : auth ? '登录 / 注册' : '本机存储说明'}
             </Btn>
@@ -724,7 +728,7 @@ function Root() {
     e.preventDefault()
     if (pending) return
     const { email, password } = Object.fromEntries(new FormData(e.target))
-    const redirectTo = location.origin + '/'
+    const redirectTo = new URL('./', location.href).href
     setPending(true)
     try {
       const { data, error } = await {

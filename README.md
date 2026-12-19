@@ -1,12 +1,22 @@
 # 弈序 · 围棋赛事编排
 
-React 单页应用，Node.js 提供同源 API。登录用 Supabase Auth，赛事保存在 Neon PostgreSQL。账号之间的数据隔离，未登录使用浏览器本机工作区。
+React 单页应用。GitHub Pages 通过 Neon Data API 读写，独立 Node.js 部署保留同源 API。登录用 Supabase Auth，赛事保存在 Neon PostgreSQL。账号之间的数据隔离，未登录使用浏览器本机工作区。
 
 ## GitHub Pages
 
 [在线使用弈序](https://sinandaohang.github.io/weiqibianpai/)
 
-Pages 版只使用当前浏览器的本机存储。换设备或清理浏览器数据前，在「报表中心」下载组别备份，通过「赛事管理 → 恢复备份」迁移。需要 Supabase 登录和 Neon 保存时，请使用下文的 Node 服务。
+未登录时使用当前浏览器的本机存储。已登录时通过 HTTPS 向 Neon Data API 发送 Supabase 用户访问令牌。原来的本机赛事不会自动上传，可在「报表中心」下载组别备份，登录后通过「赛事管理 → 恢复备份」迁移。连接失败时可进入本机工作区，恢复后点「重连云端」。
+
+### 首次配置云端
+
+1. 在 Neon 对应分支的 neondb 启用 Data API。不要默认授权整个 public 架构。先审查已有表的权限，特别是曾勾选 Grant public schema access 的项目。赛事表只应信任本项目的 Supabase 身份来源。
+2. Mac 本机配置好 .env 后双击「启用Neon云端.command」。也可以用赛事表所有者在 Neon SQL Editor 中执行 [db/neon.sql](db/neon.sql)。两种方式任选其一。脚本保留原表和数据，收紧赛事表权限，启用 RLS 和版本触发器，创建登录账号权限检查视图。只在一次性测试库使用 db/check.sql。
+3. 在 Neon Data API 点击 Refresh schema cache。在 Settings 选择 Other Provider，使用本项目的 [Supabase JWKS](https://sksugqcecscpejhceotp.supabase.co/auth/v1/.well-known/jwks.json)，JWT Audience 填 authenticated。需使用可通过 JWKS 验证的非对称签名密钥，登录令牌的 role 为 authenticated，sub 为用户 UUID。如果已使用其他身份源，请先核查其是否可能提供相同的 sub。
+4. 在 Supabase Authentication → URL Configuration → Redirect URLs 添加 `https://sinandaohang.github.io/weiqibianpai/` 用于注册确认和重置密码。若限制跨域，请允许来源 `https://sinandaohang.github.io`。
+5. 打开 [线上云端检查](https://sinandaohang.github.io/weiqibianpai/?check=cloud)，登录后点「检查云端保存」。自检会创建和清理一条临时记录。若失败，请检查账号页面中的错误。云端读写会先检查当前账号与数据库行级安全状态，检查失败时不会访问赛事表。
+
+[pages-public.json](pages-public.json) 仅包含公开的项目地址和 Supabase publishable key。不要把数据库连接串、服务密钥、登录令牌写入该文件或 Pages 构建。参考 [Neon 自定义身份提供商](https://neon.com/docs/data-api/custom-authentication-providers) 和 [Supabase 签名密钥](https://supabase.com/docs/guides/auth/signing-keys)。
 
 向 `main` 推送代码时，GitHub Actions 会安装依赖、运行测试、执行 `npm run build:pages` 并将 `dist/` 发布到 GitHub Pages。发布后自动核对线上版本和页面资源。也可在 Actions 页面手动运行。请将仓库 Settings → Pages 的发布来源设为 GitHub Actions。静态构建忽略本机环境配置，无需设置数据库密码。
 
@@ -46,7 +56,7 @@ npm start
 
 已存在 .env 时请保留原文件。不要把 .env 提交到仓库。构建只内联 NEXT_PUBLIC_SUPABASE_URL 和 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY。发布时使用 HTTPS，设置服务监听地址 HOST 和 PORT，并将实际站点根地址加入 Supabase 允许的认证回跳地址。在同一浏览器完成邮箱验证、密码重置。修改公开配置后重新构建。未联网时无法使用账号和云端存储。
 
-登录后首次访问 API 自动创建 weiqi_tournaments_v1 表，数据库角色需具备建表及读写权限。API 向 Supabase 校验用户，按用户 ID 读写。每次修改带版本号，遇到并发冲突会拒绝旧版本写入，请刷新核对。暂不支持不同账号共享裁判权限。未登录、直接打开 HTML、不同浏览器或不同站点地址的本机数据互相独立，登录不会自动上传。用报表中心导出 JSON，在目标账号「赛事管理 → 恢复备份」中迁移。
+使用本地 Node 服务时，登录后首次访问 API 自动创建 weiqi_tournaments_v1 表，数据库角色需具备建表及读写权限。API 向 Supabase 校验用户，按用户 ID 读写。每次修改带版本号，遇到并发冲突会拒绝旧版本写入，请刷新核对。暂不支持不同账号共享裁判权限。未登录、直接打开 HTML、不同浏览器或不同站点地址的本机数据互相独立，登录不会自动上传。用报表中心导出 JSON，在目标账号「赛事管理 → 恢复备份」中迁移。
 
 ## 账号与云端保存检查
 

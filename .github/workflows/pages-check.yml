@@ -13,6 +13,14 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: disposable-ci-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 8
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,7 +30,17 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm test
+      - name: Test RLS with two accounts on disposable PostgreSQL
+        env:
+          CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker cp db "$CONTAINER:/tmp/tests"
+          docker exec "$CONTAINER" psql -X -U postgres -f /tmp/tests/check.sql
       - run: npm run build:pages
+      - name: Check static configuration
+        run: |
+          grep -q 'weiqi_access_v1' dist/app.js
+          if grep -qE 'postgres(ql)?://|npg_|sb_secret_' dist/app.js; then exit 1; fi
       - run: echo "$GITHUB_SHA" > dist/version.txt
       - uses: actions/upload-pages-artifact@v4
         with:
