@@ -1,12 +1,41 @@
-name: Check Pages
+name: Deploy and check Pages
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths: ['.github/workflows/pages-check.yml']
 permissions: {}
+concurrency:
+  group: pages
+  cancel-in-progress: false
 jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          persist-credentials: false
+      - name: Stage only the static release files
+        run: |
+          mkdir _site
+          cp index.html app.js style.css landscape.svg .nojekyll version.txt _site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v5
+        id: publish
   verify:
+    needs: deploy
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
