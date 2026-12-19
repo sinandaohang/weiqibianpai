@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="180" viewBox="0 0 860 180">
+<defs>
+ <linearGradient id="fog" x2="0" y2="1"><stop stop-color="#548b7a"/><stop offset="1" stop-color="#b9d3c4"/></linearGradient>
+ <linearGradient id="wood" x2=".6" y2="1"><stop stop-color="#ffdf9e"/><stop offset=".5" stop-color="#e9b467"/><stop offset="1" stop-color="#d69b4f"/></linearGradient>
+ <radialGradient id="black" cx=".33" cy=".18" r=".88"><stop stop-color="#646867"/><stop offset=".4" stop-color="#252a29"/><stop offset=".8" stop-color="#101615"/><stop offset="1" stop-color="#303432"/></radialGradient>
+ <radialGradient id="white" cx=".38" cy=".25" r=".8"><stop stop-color="white"/><stop offset=".55" stop-color="#fffdf5"/><stop offset="1" stop-color="#bdbab1"/></radialGradient>
+ <filter id="blur" x="-60%" y="-60%" width="250%" height="250%"><feGaussianBlur stdDeviation="2"/></filter>
+ <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".68" numOctaves="3" stitchTiles="stitch"/></filter>
+ <g id="B"><ellipse cy="3" cx="2" rx="14" ry="8" opacity=".5" filter="url(#blur)"/><ellipse cy="-3" rx="13.5" ry="9.4" fill="url(#black)"/></g>
+ <g id="W"><ellipse cy="3" cx="2" rx="14" ry="8" opacity=".45" filter="url(#blur)"/><ellipse cy="-3" rx="13.5" ry="9.4" fill="url(#white)"/></g>
+ <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="#694522" stroke-width="2.1"/></pattern>
+ <pattern id="vein" width="64" height="13" patternUnits="userSpaceOnUse"><path d="M0 2Q15 0 32 2T64 2M0 6L64 7M0 10Q20 12 64 10" stroke="#9b602d" fill="none" stroke-width=".5"/></pattern>
+</defs>
+<circle cx="400" cy="64" r="36" fill="#ebbc74" opacity=".86"/>
+<path fill="#c6dbca" d="M70 160l180-85 14 5 42-21 39 22 24-6 53 18 61-22 28 12 89-51 12 2 32-19 55 43 26-11 40 7 95-54v180H70"/>
+<path fill="url(#fog)" opacity=".62" d="M0 180l128-58 30 5 97-43 31 12 19-1 42 20 76-21 60-32 11 2 56-27 24 15 13-4 103 60 170-90v162"/>
+<path fill="url(#fog)" d="M82 180l99-46 40-10 73-31 36 17 24 4 33 14 55-12 60-26 54-14 62-29 41 22 29 9L860 4v176"/>
+<path fill="#d5e4d7" d="M0 151L670 122 800 180H0"/>
+<path fill="#66988a" d="M95 180l89-34 25-4 19-7 35-6 15 2 55 14 61 5-114 18-85 12"/>
+<path fill="#397367" d="M135 180l65-22 30 2 30-4 73 18 39 6"/>
+<g stroke="#f4f7e7" stroke-linecap="round" opacity=".9"><path d="M325 155h80m-33 7h93m-62-15h74m-140 23h57"/></g>
+<path d="M302 39q7-1 11 4 3-7 10-8m-48 22q6-1 9 3 2-5 8-6m37-29q5 0 7 3 3-4 7-5" fill="none" stroke="#447462" stroke-width="1.8"/>
+<g filter="url(#grain)" opacity=".11"><path d="M0 0h860v180H0z"/></g>
+<g transform="translate(729 15)">
+<path d="M0 0L385 144 34 345-349 179Z" transform="translate(0 16)" fill="#885125"/>
+<path d="M0 0L385 144 34 345-349 179Z" transform="translate(0 5)" fill="#be8040"/>
+<g transform="matrix(.96 .36 -.82 .49 0 0)">
+<path d="M0 0H390V390H0Z" fill="url(#wood)" stroke="#ffd995" stroke-width="2"/>
+<path d="M0 0H390V390H0Z" fill="url(#vein)" opacity=".38"/>
+<path d="M15 15H405V405H15Z" transform="translate(15 15) translate(-15 -15)" fill="none"/>
+<g transform="translate(15 15)">
+<path d="M0 0H360V360H0Z" fill="url(#grid)" stroke="#805128"/>
+<g fill="#50341e"><circle cx="90" cy="90" r="4"/><circle cx="270" cy="90" r="4"/><circle cx="90" cy="270" r="4"/></g>
+</g></g>
+<use href="#W" x="-14.1" y="78.4"/>
+<use href="#B" x="14.7" y="89.2"/>
+<use href="#B" x="-38.7" y="93.2"/>
+<use href="#W" x="96.9" y="96.2"/>
+<use href="#B" x="43.5" y="100.0"/>
+<use href="#W" x="-9.9" y="104.0"/>
+<use href="#B" x="125.7" y="107.0"/>
+<use href="#W" x="72.3" y="110.8"/>
+<use href="#W" x="18.9" y="114.8"/>
+<use href="#B" x="-34.5" y="118.6"/>
+<use href="#B" x="101.1" y="121.7"/>
+<use href="#W" x="-141.3" y="126.5"/>
+<use href="#W" x="-5.7" y="129.4"/>
+<use href="#W" x="76.5" y="136.4"/>
+<use href="#W" x="-112.5" y="137.2"/>
+<use href="#B" x="-165.9" y="141.2"/>
+<use href="#B" x="-30.3" y="144.2"/>
+<use href="#B" x="-83.7" y="148.1"/>
+<use href="#B" x="-137.1" y="151.9"/>
+<use href="#B" x="80.7" y="161.8"/>
+<use href="#W" x="-108.3" y="162.8"/>
+<use href="#W" x="27.3" y="165.8"/>
+<use href="#B" x="-215.1" y="170.5"/>
+<use href="#W" x="-132.9" y="177.4"/>
+<use href="#B" x="-50.7" y="184.3"/>
+</g></svg>
