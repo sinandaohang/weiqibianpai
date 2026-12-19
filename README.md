@@ -8,7 +8,7 @@ React 单页应用，Node.js 提供同源 API。登录用 Supabase Auth，赛事
 
 Pages 版只使用当前浏览器的本机存储。换设备或清理浏览器数据前，在「报表中心」下载组别备份，通过「赛事管理 → 恢复备份」迁移。需要 Supabase 登录和 Neon 保存时，请使用下文的 Node 服务。
 
-开发时运行 `npm run build:pages`，将生成的 `dist/` 中的静态文件和 `.nojekyll` 发布到 `gh-pages` 分支根目录。静态构建忽略本机的环境配置。源码在 `main` 分支，单独更新源码不会更新已发布的静态文件。
+向 `main` 推送代码时，GitHub Actions 会安装依赖、运行测试、执行 `npm run build:pages` 并将 `dist/` 发布到 GitHub Pages。发布后自动核对线上版本和页面资源。也可在 Actions 页面手动运行。请将仓库 Settings → Pages 的发布来源设为 GitHub Actions。静态构建忽略本机环境配置，无需设置数据库密码。
 
 ## 云蛇一致性现状
 

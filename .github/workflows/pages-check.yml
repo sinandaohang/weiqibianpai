@@ -1,37 +1,43 @@
-name: Deploy and check Pages
+name: Build, deploy and check Pages
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/pages-check.yml']
 permissions: {}
 concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:pages
+      - run: echo "$GITHUB_SHA" > dist/version.txt
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.publish.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: gh-pages
-          persist-credentials: false
-      - name: Stage only the static release files
-        run: |
-          mkdir _site
-          cp index.html app.js style.css landscape.svg .nojekyll version.txt _site/
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
-        with:
-          path: _site
       - uses: actions/deploy-pages@v5
         id: publish
   verify:
@@ -44,7 +50,9 @@ jobs:
         run: |
           site="https://sinandaohang.github.io/weiqibianpai"
           for attempt in {1..12}; do
-            if curl -fsSL --max-time 12 "$site/" -o index.html &&
+            if curl -fsSL --max-time 12 "$site/version.txt?v=$GITHUB_SHA" -o version.txt &&
+               grep -Fxq "$GITHUB_SHA" version.txt &&
+               curl -fsSL --max-time 12 "$site/" -o index.html &&
                grep -q '弈序 · 围棋赛事编排' index.html &&
                curl -fsSL --max-time 12 "$site/app.js" -o app.js &&
                test "$(wc -c < app.js)" -gt 100000 &&
