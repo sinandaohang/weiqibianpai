@@ -1,9 +1,8 @@
-.env
-.env.*
-!.env.example
 node_modules/
+dist/
+index.html
+.env*
 .DS_Store
+*.ysbs
+*.mdb
 *.log
-.vercel/
-/app.js
-/dist/

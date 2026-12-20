@@ -28,8 +28,7 @@ CREATE POLICY weiqi_member_v1 ON public.weiqi_tournaments_v1
   FOR ALL TO authenticated
   USING (true) WITH CHECK (true);
 
--- No elevated privileges. Only the API role uses this trigger, the Node server
--- already increments revision and updated_at in its own UPDATE statement.
+-- The API role may edit the document only. The server controls its revision.
 CREATE OR REPLACE FUNCTION public.weiqi_revision_v1() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog AS $$
 BEGIN

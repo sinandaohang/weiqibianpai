@@ -1,25 +1,25 @@
 {
-  "name": "weiqibianpai",
-  "version": "1.0.0",
+  "name": "sinan-weiqi",
+  "version": "2.0.0",
   "private": true,
   "engines": {
     "node": ">=20.12"
   },
   "scripts": {
-    "start": "node server.js",
-    "test": "node --test",
-    "build": "node build.js",
-    "build:pages": "node build.js --pages",
-    "prestart": "npm run build"
+    "build": "node build.mjs",
+    "build:pages": "node build.mjs --pages",
+    "test": "node build.mjs && node --test tests/*.test.js",
+    "start": "node serve.mjs",
+    "replay": "node research/audit.js"
   },
   "dependencies": {
     "@supabase/auth-js": "2.109.0",
-    "@supabase/supabase-js": "2.109.0",
-    "pg": "8.23.1",
     "react": "18.3.1",
-    "react-dom": "18.3.1"
+    "react-dom": "18.3.1",
+    "lucide-react": "1.17.0"
   },
   "devDependencies": {
     "esbuild": "0.21.5"
-  }
+  },
+  "type": "module"
 }
