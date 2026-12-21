@@ -277,6 +277,50 @@ function allScores(layout, stats, g, n, empty, cycle) {
     return r
   })
 }
+// Keep the original forms immutable. Signatures printed on individual game
+// cards belong to the card, so only normalize the report-wide sections here.
+function prepareSignoff(layout, kind, meta, options) {
+  const certificate = kind.includes('荣誉证书')
+  let signed = false
+  for (const name of ['PageHeader', 'ReportHeader', 'PageFooter', 'ReportFooter']) {
+    const section = layout[name]
+    if (!section) continue
+    section.items = section.items.filter((c) => {
+      if (c.type === 'Picture' && !c.field) return false
+      if (/裁判|[编編]排[长長]/.test(c.text)) {
+        signed = true
+        return false
+      }
+      return !c.text?.includes('司南比赛编排')
+    })
+  }
+  if (!signed && !certificate) return
+  const raw = options.signedOn || meta.时间
+  const match = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(raw)
+  const date = match
+    ? match[1] + '年' + Number(match[2]) + '月' + Number(match[3]) + '日'
+    : raw || '　　年　　月　　日'
+  layout.signoff = {
+    certificate,
+    traditional: !!layout.alias,
+    judge: meta.裁判,
+    director: meta.编排长,
+    host: meta.主办单位,
+    date,
+  }
+  if (certificate) {
+    const body = layout.columns[0]
+    body.items = body.items.filter((c) => !['主办单位', 'organizer', '时间', 'time'].includes(c.param))
+    return
+  }
+  // Leave the left side free for the existing QR code and first-move note.
+  const items = (layout.ReportFooter?.items || []).map((c) =>
+    c.type === 'Barcode'
+      ? { type: 'Barcode', rect: [0, 0.35, 2.4, 2.4] }
+      : { ...c, center: undefined, rect: [2.65, 0.4, 3.8, 0.75] },
+  )
+  layout.ReportFooter = { h: meta.主办单位 ? 3.8 : 3.05, items }
+}
 export function reportData(source, kind, ev, g, i, options = {}) {
   const layout = structuredClone(source)
   const rounds = g.rounds.slice(0, i + 1),
@@ -466,6 +510,7 @@ export function reportData(source, kind, ev, g, i, options = {}) {
     })
   }
   if (!rows.length) rows = [{}]
+  prepareSignoff(layout, kind, meta, options)
   return { layout, rows, meta, kind, rounds }
 }
 
@@ -501,26 +546,31 @@ export function paginate({ layout: l, kind, rows }) {
   }
   const single = kind.includes('证书') || kind.startsWith('对阵图')
   for (const block of blocks) {
-    const height = header + block.length * lines + footer
+    const height = header + block.length * lines + footer + tail
     if (kind === '对局得分表' && y > start) newPage()
     if (y > start && height <= capacity + 0.001 && height > end - y + 0.001) next()
     let offset = 0
     while (offset < block.length) {
-      let leftRows = block.length - offset
+      const leftRows = block.length - offset
       if (y > start && end - y + 0.001 < header + lines + footer) next()
-      let fit = single
+      const fit = single
         ? 1
         : lines
           ? Math.max(1, Math.floor((end - y + 0.002 - header - footer) / lines))
           : leftRows
       let size = Math.min(fit, leftRows)
-      if (
-        tail &&
-        size === leftRows &&
-        size > 1 &&
-        header + size * lines + footer + tail > end - y + 0.002
-      )
-        size = Math.max(1, Math.floor((end - y - header - footer - tail + 0.002) / lines))
+      if (tail && size === leftRows && header + size * lines + footer + tail > end - y + 0.002) {
+        // Move data with the signature instead of printing an orphaned footer.
+        if (size === 1 && y > start) {
+          next()
+          continue
+        }
+        if (size > 1)
+          size = Math.max(
+            1,
+            Math.min(size - 1, Math.floor((end - y - header - footer - tail + 0.002) / lines)),
+          )
+      }
       const batch = block.slice(offset, offset + size)
       const hasTail = size === leftRows
       pages.at(-1).push({ x: left + column * (width + l.gap), y, width, batch, block, offset, hasTail })

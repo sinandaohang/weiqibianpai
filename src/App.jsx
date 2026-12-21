@@ -254,7 +254,7 @@ function BoardArt() {
   )
 }
 function Banner() {
-  const { g, ev, d, change, show } = useDesk()
+  const { g, ev, d, change } = useDesk()
   return (
     <section className="banner">
       <BoardArt />
@@ -271,13 +271,11 @@ function Banner() {
           aria-label="切换组别"
           value={d.gi}
           onChange={(v) =>
-            v === 'add'
-              ? show('group')
-              : change((d) => {
-                  d.gi = +v
-                })
+            change((state) => {
+              state.gi = Number(v)
+            })
           }
-          options={{ ...Object.fromEntries(ev.groups.map((x, i) => [i, x.name])), add: '＋ 新建组别' }}
+          options={ev.groups.map((group) => group.name)}
         />
         <span>{g.game}</span>
         <b />
@@ -350,6 +348,7 @@ export default function App({ initialPage = 3, account }) {
     return change((d, g) => fn(g), s)
   }
   function show(kind, props = {}) {
+    if (kind === 'group' && page !== 0) return
     setDialog({ kind, ...props })
   }
   function close() {
@@ -613,7 +612,12 @@ function Rules({ kind }) {
   const lock = editing && locked(g)
   const patch = (p) => set({ ...x, ...p })
   function f(k, title, opt, type = 'text', disable = false) {
-    const props = { disabled: disable, value: x[k], onChange: (v) => patch({ [k]: v }) }
+    const props = {
+      'aria-label': title,
+      disabled: disable,
+      value: x[k],
+      onChange: (v) => patch({ [k]: v }),
+    }
     return (
       <Field label={title}>
         {opt ? (

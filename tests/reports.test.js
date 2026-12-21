@@ -135,3 +135,45 @@ test('双栏卡片逐台输出，定台分台和团体分组无遗漏', () => {
     ],
   )
 })
+
+test('多页报表只在末页落款，留出签名和日期位置，页首和页尾不带标志', () => {
+  const players = Array.from({ length: 86 }, (_, n) => person('选手' + n, n + 1, '俱乐部'))
+  const group = newGroup({ players })
+  const options = { judge: '李思明', director: '张大川', host: '春季赛组委会', signedOn: '2026-03-09' }
+  for (const key of ['名次表', '名次表横', '总成绩表', 'tc/RankingTable', 'tc/RankingTable(h)']) {
+    const source = forms[key] || tc[key] || forms.空成绩表
+    const model = reportData(source, source.alias || key, ev, group, 0, options)
+    const pages = paginate(model)
+    assert.ok(pages.length > 1)
+    const l = model.layout
+    pages.forEach((items, number) => {
+      const last = number === pages.length - 1
+      const html = render(Sheet, { model, number, pages, g: group })
+      assert.doesNotMatch(html, /aria-label="司南"|司南比赛编排/)
+      for (const s of ['report-signoff', '李思明', '张大川', '春季赛组委会', '2026年3月9日']) {
+        assert.equal(html.split(s).length - 1, last ? 1 : 0, key + ' ' + s)
+      }
+      const end = l.paper[1] - l.inset[3] - (l.PageFooter?.h || 0) - (last ? l.ReportFooter.h : 0)
+      for (const item of items) assert.ok(item.y + l.head.h + l.body.h * item.batch.length <= end + 0.01)
+    })
+  }
+})
+test('证书逐张使用主办单位和中文日期，计分卡仍可逐台签名', () => {
+  const options = { host: '青松组委会', top: 4 }
+  for (const key of ['荣誉证书', '荣誉证书(定台)', 'tc/Certificate']) {
+    const source = forms[key] || tc[key]
+    const model = reportData(source, source.alias || key, ev, g, 2, options)
+    const pages = paginate(model)
+    assert.ok(pages.length > 1)
+    for (let number = 0; number < pages.length; number++) {
+      const html = render(Sheet, { model, number, pages, g })
+      assert.equal(html.split('青松组委会').length, 2)
+      assert.equal(html.split('2026年5月16日').length, 2)
+      assert.doesNotMatch(html, /裁判长|编排长|2026-05-16/)
+    }
+  }
+  const model = reportData(forms.对局计分卡, '对局计分卡', ev, g, 2, options)
+  const html = render(Sheet, { model, number: 0, pages: paginate(model), g })
+  assert.match(html, /签名/)
+  assert.doesNotMatch(html, /report-signoff/)
+})

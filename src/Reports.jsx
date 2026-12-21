@@ -258,18 +258,8 @@ function Controls({ s, ctx, x = 0, y = 0, w, h = s?.h, font, cols = [], group = 
       ) : null
     }
     if (c.type === 'Picture') {
-      const src = c.field ? ctx._pictures.get(ctx.Name || ctx.姓名) : ctx._pictures.get(null)
-      if (src) return <img key={i} src={src} alt="" style={{ ...at, objectFit: 'contain' }} />
-      if (!c.field)
-        return (
-          <svg key={i} viewBox="0 0 36 36" style={at} aria-label="司南">
-            <rect width="36" height="36" rx="9" fill="#4ed8bf" />
-            <path d="M11 5v26m14-26v26M5 11h26M5 25h26" stroke="#10343e" strokeWidth="1.5" />
-            <circle cx="11" cy="11" r="5.5" fill="#10343e" />
-            <circle cx="25" cy="25" r="5.5" fill="white" />
-          </svg>
-        )
-      return null
+      const photo = c.field && ctx._pictures.get(ctx.Name || ctx.姓名)
+      return photo ? <img key={i} src={photo} alt="" style={{ ...at, objectFit: 'contain' }} /> : null
     }
     if (c.text?.includes('照片') && ctx._pictures.has(ctx.Name || ctx.姓名)) return null
     let text =
@@ -412,7 +402,9 @@ function GridBlock({ item, layout: l, ctx }) {
         </div>
       )}
       <Controls s={l.GroupFooter} {...args} y={bottom} />
-      {hasTail && <Controls s={l.ReportFooter} {...args} y={bottom + (l.GroupFooter?.h || 0)} />}
+      {hasTail && !l.signoff && (
+        <Controls s={l.ReportFooter} {...args} y={bottom + (l.GroupFooter?.h || 0)} />
+      )}
     </div>
   )
 }
@@ -433,6 +425,59 @@ function GradeGuides() {
       ))}
       <div style={box(11, 2.1, 1.8, 1)}>赛事</div>
       <div style={box(10.4, 3.6, 1.9, 1)}>组别</div>
+    </div>
+  )
+}
+function Signoff({ layout: l }) {
+  const { certificate, traditional, judge, director, host, date } = l.signoff
+  const font = ['宋体', certificate ? 14 : 12, 0]
+  const roles = certificate
+    ? []
+    : traditional
+      ? [
+          ['裁判長', judge],
+          ['編排長', director],
+        ]
+      : [
+          ['裁判长', judge],
+          ['编排长', director],
+        ]
+  const line = certificate ? 0.85 : 0.75
+  const width = 8
+  const height = (roles.length + (host ? 1 : 0) + 1) * line
+  const bottom = l.inset[3] + (l.PageFooter?.h || 0) + (certificate ? 0.2 : 0.3)
+  const right = l.inset[2] + (certificate ? 0.25 : 0.6)
+  const dateY = height - line
+  return (
+    <div
+      className="report-signoff"
+      aria-label="落款"
+      style={{
+        position: 'absolute',
+        bottom: cm(bottom),
+        right: cm(right),
+        width: cm(width),
+        height: cm(height),
+      }}
+    >
+      {roles.map(([title, name], index) => (
+        <div key={title} style={box(0, index * line, width, line)}>
+          <Text
+            font={font}
+            w={4.2}
+            h={line}
+            align="MiddleRight"
+            text={title + (traditional ? '（簽名）' : '（签名）')}
+          />
+          {name ? (
+            <Text font={font} x={4.35} w={3.3} h={line} text={name} />
+          ) : (
+            <div style={{ ...box(4.35, line - 0.1, 3.3, 0), borderBottom: '1px solid' }} />
+          )}
+        </div>
+      ))}
+      {host && <Text font={font} w={width} y={dateY - line} h={line} text={host} />}
+      <Text font={font} w={width} y={dateY} h={line} text={date} />
     </div>
   )
 }
@@ -472,6 +517,18 @@ export function Sheet({ model, g, number, pages, qr, now, pictures = new Map(), 
       {pages[number].map((item, i) => (
         <GridBlock key={i} item={item} layout={l} ctx={ctx} />
       ))}
+      {l.signoff && (l.signoff.certificate || number === pages.length - 1) && (
+        <>
+          {!l.signoff.certificate && (
+            <Controls
+              {...args}
+              s={l.ReportFooter}
+              y={h - b - (l.PageFooter?.h || 0) - l.ReportFooter.h}
+            />
+          )}
+          <Signoff layout={l} />
+        </>
+      )}
       <Controls {...args} s={l.PageFooter} y={h - b - (l.PageFooter?.h || 0)} />
     </section>
   )
@@ -510,11 +567,11 @@ export default function Reports({ ev, g, edit, flash }) {
     },
     [],
   )
-  function loadPictures(input, batch) {
+  function loadPictures(input) {
     const data = new Map(pictures)
     for (const file of input.files) {
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) continue
-      const key = batch ? file.name.replace(/\.[^.]+$/, '') : null
+      const key = file.name.replace(/\.[^.]+$/, '')
       if (data.has(key)) {
         URL.revokeObjectURL(data.get(key))
         urls.current.delete(data.get(key))
@@ -561,7 +618,7 @@ export default function Reports({ ev, g, edit, flash }) {
         type={type}
         min={1}
         max={limit}
-        value={options[k] ?? ''}
+        value={k === 'signedOn' ? options.signedOn || ev.date || '' : (options[k] ?? '')}
         onChange={(e) =>
           update(
             k,
@@ -654,36 +711,29 @@ export default function Reports({ ev, g, edit, flash }) {
       {!doc && (
         <div className="report-control">
           <details>
-            <summary>报表设置 · 裁判、主办单位、图片和二维码</summary>
+            <summary>报表设置 · 落款、照片和二维码</summary>
             <div className="report-meta">
               {field('judge', '裁判长')}
               {field('director', '编排长')}
               {field('host', '主办单位')}
+              {field('signedOn', '落款日期', 'date')}
               {field('note', '对阵补充说明')}
               {field('url', '二维码链接', 'url')}
-              <label>
-                赛事标志
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={(e) => loadPictures(e.target, false)}
-                />
-              </label>
               <label>
                 照片（以姓名命名）
                 <input
                   type="file"
                   multiple
                   accept="image/png,image/jpeg,image/webp"
-                  onChange={(e) => loadPictures(e.target, true)}
+                  onChange={(e) => loadPictures(e.target)}
                 />
               </label>
               <span>图片仅本次预览和打印使用，已选 {pictures.size} 张</span>
               <button
                 onClick={() => {
-                  const { judge, director, host, note, url, staff } = options
+                  const { judge, director, host, signedOn, note, url, staff } = options
                   edit((t) => {
-                    t.reportOptions = { judge, director, host, note, url, staff }
+                    t.reportOptions = { judge, director, host, signedOn, note, url, staff }
                   }, '报表设置已保存')
                 }}
               >

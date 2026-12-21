@@ -23,6 +23,8 @@ test('React 八个页面可独立渲染', async () => {
   for (let i = 0; i < 8; i++) {
     const html = renderToStaticMarkup(React.createElement(mod.exports.default, { initialPage: i }))
     assert.ok(html.includes('<main>'))
+    assert.equal(html.includes('添加组别'), i === 0)
+    assert.doesNotMatch(html, /新建组别|>创建组别</)
     assert.ok(!html.includes('NaN'))
   }
 })

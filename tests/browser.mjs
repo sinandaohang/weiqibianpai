@@ -41,9 +41,23 @@ async function run() {
   await create('本机测试')
   const local = localStorage.getItem('sinan.weiqi.guest.v2')
   if (JSON.parse(local).events[0].name !== '本机测试') throw Error('Guest save failed')
+  document.body.dataset.stage = 'add group in event management'
+  click('添加组别')
+  const groupField = 'input[aria-label="组别名称"]'
+  await waitFor(() => document.querySelector(groupField))
+  fill(document.querySelector(groupField), '新组别测试')
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  click('创建组别')
+  await waitFor(() => has('新组别测试') && !document.querySelector(groupField))
+  const savedLocal = localStorage.getItem('sinan.weiqi.guest.v2')
+  if (JSON.parse(savedLocal).events[0].groups.length !== 2) throw Error('Missing second group')
   document.body.dataset.stage = 'reports'
   click('报表中心')
   await waitFor(() => document.querySelector('.form-paper')?.textContent.includes('第1轮编排对阵表'))
+  const switchGroup = document.querySelector('[aria-label="切换组别"]')
+  if (switchGroup?.options.length !== 2 || has('添加组别') || has('新建组别'))
+    throw Error('Group controls outside management')
+  if (has('赛事标志')) throw Error('Logo upload present')
   const select = document.querySelector('.form-select')
   if (select.options.length !== 85) throw Error('Catalog missing')
   for (const option of select.options) {
@@ -51,6 +65,23 @@ async function run() {
     select.value = option.value
     select.dispatchEvent(new Event('change', { bubbles: true }))
     await new Promise((resolve) => setTimeout(resolve, 10))
+    const paper = document.querySelector('.form-paper')
+    const signoff = paper?.querySelector('.report-signoff')
+    if (paper?.querySelector('[aria-label="司南"]') || paper?.textContent.includes('司南比赛编排'))
+      throw Error('Report branding ' + option.value)
+    if (['台数编排表', '名次表', '荣誉证书'].includes(option.value) && !signoff)
+      throw Error('Missing signature ' + option.value)
+    if (signoff) {
+      const sheet = paper.getBoundingClientRect(),
+        rect = signoff.getBoundingClientRect()
+      if (
+        rect.right > sheet.right ||
+        rect.bottom > sheet.bottom ||
+        rect.right < sheet.left + sheet.width * 0.7 ||
+        rect.top < sheet.top + sheet.height * 0.62
+      )
+        throw Error('Signature position ' + option.value)
+    }
     if (
       !document.querySelector('.form-paper')?.offsetWidth ||
       document.querySelector('.report-canvas')?.textContent.includes('NaN')
@@ -91,7 +122,7 @@ async function run() {
   if (
     write.owner !== owner ||
     write.data.workspace.events[0].name !== '云端测试' ||
-    localStorage.getItem('sinan.weiqi.guest.v2') !== local
+    localStorage.getItem('sinan.weiqi.guest.v2') !== savedLocal
   )
     throw Error('Workspace isolation failed')
   document.body.dataset.verified = 'true'
