@@ -652,7 +652,7 @@ export default function Reports({ ev, g, edit, flash }) {
     setPictures(data)
   }
   const report = useReport(ev, g, id, round, options)
-  const { doc, kind, model, pages, w, h } = report
+  const { doc, kind, model, pages, qr, w, h } = report
   const actual = Math.min(page, Math.max(0, pages.length - 1))
   const personal = /证书|对局得分|等级分|积分卡/.test(kind)
   const poker = kind.includes('扑克')

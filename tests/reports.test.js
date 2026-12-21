@@ -243,3 +243,21 @@ test('落款跟随末行，长表分页后不出现只有落款的空页', () =>
     )
   }
 })
+
+test('报表中心和本轮快捷打印使用相同的签名、二维码和纸张', () => {
+  const group = {
+    ...g,
+    reportOptions: {
+      url: 'https://example.org/results',
+      judge: '陆裁判',
+      director: '吴老师',
+      host: '青松组委会',
+    },
+  }
+  const { default: Center, WorkReport } = mod.exports
+  const html = render(Center, { ev, g: group })
+  const quick = render(WorkReport, { ev, g: group, id: matchReport(group), round: g.rounds.length - 1 })
+  const printed = quick.slice(quick.indexOf('<div class="report-canvas"'), quick.lastIndexOf('</div>'))
+  assert.ok(html.includes('陆裁判') && html.includes('crispEdges'))
+  assert.ok(html.includes(printed))
+})
