@@ -1,3 +1,4 @@
+import ReportCenter from './Reports.jsx'
 import { replay, auditMoves, compareMethods, replayMethods } from './replay.js'
 import { readJet } from './jet.js'
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react'
@@ -407,7 +408,7 @@ export default function App({ initialPage = 3, account }) {
               <circle cx="25" cy="25" r="5.5" fill="white" />
             </svg>
             <strong>司南</strong>
-            <span>围棋编排</span>
+            <span>比赛编排</span>
           </div>
           {pages.map(([I, t], i) => (
             <React.Fragment key={i}>
@@ -433,6 +434,28 @@ export default function App({ initialPage = 3, account }) {
           <header className="top">
             <Icon icon={PanelLeft} title="展开或收起导航" onClick={() => setNav(!nav)} />
             <strong>{page === 6 && account?.cloud ? '赛事数据' : pages[page][1]}</strong>
+            <Select
+              className="event-switch"
+              aria-label="切换赛事"
+              title={ev.name}
+              value={d.ei}
+              disabled={isEmptyWorkspace(d)}
+              options={d.events.map((e, i) =>
+                isEmptyWorkspace(d)
+                  ? '暂无赛事'
+                  : e.name +
+                    (d.events.some((other, j) => j !== i && other.name === e.name)
+                      ? ' · ' + (e.date || '未定日期') + ' (' + (i + 1) + ')'
+                      : ''),
+              )}
+              onChange={(v) => {
+                if (+v !== d.ei)
+                  change((state) => {
+                    state.ei = +v
+                    state.gi = 0
+                  })
+              }}
+            />
             <span className="grow" />
             <span className="saved">
               {saved ? (
@@ -510,6 +533,7 @@ function Events() {
           <section className="panel" key={i}>
             <div className="bar">
               <h2>{e.name}</h2>
+              {i === d.ei && <span className="badge">当前赛事</span>}
               {e.demo && <small>示例</small>}
               <span className="grow" />
               <button
@@ -553,18 +577,6 @@ function Events() {
                 g.rounds.length,
                 status(g),
                 <div className="line">
-                  <button
-                    onClick={() => {
-                      change((d) => {
-                        d.ei = i
-                        d.gi = j
-                      })
-                      go(g.rounds.length ? 3 : 1)
-                    }}
-                  >
-                    进入组别
-                    <ChevronRight />
-                  </button>
                   <Icon
                     title="删除组别"
                     icon={Trash2}
@@ -674,7 +686,7 @@ function Rules({ kind }) {
         }
       }, '已保存')
     )
-      editing ? close() : go(1)
+      isNew ? go(0) : close()
   }
   const schemes = { ...presets, ...Object.fromEntries(d.templates.map((t) => [t.name, t.rules])) }
   return (
@@ -913,7 +925,7 @@ function Rules({ kind }) {
             </div>
           )}
         </article>
-        <Submit label={editing ? '保存设置' : '创建并录入名单'}>
+        <Submit label={editing ? '保存设置' : isNew ? '创建赛事' : '创建组别'}>
           <button
             type="button"
             onClick={() => {
@@ -1081,13 +1093,17 @@ function Member({ p }) {
               foul: '犯规次数',
               aux: '辅助分',
               sex: '性别',
+              phone: '电话',
+              idNumber: '证件号',
+              birthday: '生日',
+              certificate: '证书号',
             }).map(([k, t]) => (
               <Field key={k} label={t}>
                 <input
                   required={k === 'name'}
                   type={typeof x[k] === 'number' ? 'number' : 'text'}
                   step="any"
-                  value={x[k]}
+                  value={x[k] ?? ''}
                   onChange={(e) =>
                     set({ ...x, [k]: typeof x[k] === 'number' ? +e.target.value : e.target.value })
                   }
@@ -1972,178 +1988,8 @@ function Ranking() {
   )
 }
 function Reports() {
-  const { g, ev } = useDesk(),
-    [kind, set] = useState('match'),
-    [index, at] = useState(Math.max(0, g.rounds.length - 1))
-  const by = names(g),
-    stats = standings(g),
-    rr = g.rounds[index] || []
-  const kinds = {
-    match: '对阵表',
-    rank: '名次表',
-    roster: '参赛名单',
-    all: '总成绩表',
-    elo: '等级分计算表',
-    slip: '对局记分卡',
-    table: '桌号卡',
-    cert: '荣誉证书',
-    ...(g.mode === 'sum' ? { team: '团体成绩' } : {}),
-    ...(g.format === 'ko' ? { tree: '淘汰赛程' } : {}),
-  }
-  const isRound = ['match', 'slip', 'table'].includes(kind)
-  const title =
-    ev.name + ' · ' + g.name + ' ' + (isRound ? '第 ' + (index + 1) + ' 轮 ' : '') + kinds[kind]
-  const columns = {
-    rank: ['名次', '编号', '姓名', '单位', '积分', '对手分', '累进分', '胜局', '总得分'],
-    match: ['台号', g.sides[0] + '方', '单位', g.sides[1] + '方', '单位', '结果'],
-    all: ['编号', '姓名', ...g.rounds.map((_, i) => '第' + (i + 1) + '轮'), '积分', '排名'],
-    team: ['名次', '队名', '成员', '总成绩'],
-  }
-  let head = columns[kind],
-    rows
-  if (kind === 'roster') {
-    const [h, ...rs] = roster(g)
-    head = ['编号', ...h]
-    rows = rs.map((r, i) => [g.players.slice().sort((a, b) => a.no - b.no)[i].no, ...r])
-  }
-  if (kind === 'elo') {
-    head = ['编号', '姓名', '原等级分', '有效局数', '实得分', '期望分', 'K', '变动', '新等级分']
-    rows = stats
-      .filter((p) => p.rating > 0)
-      .map((p) => [
-        p.no,
-        p.name,
-        p.rating,
-        p.rated,
-        p.actual,
-        fmt(p.expected),
-        p.k ?? g.kFactor,
-        fmt(p.delta),
-        fmt(p.newRating),
-      ])
-  }
-  if (kind === 'rank')
-    rows = stats.map((p) => [
-      p.rank || '—',
-      p.no,
-      p.name,
-      p.team,
-      p.points,
-      p.opp,
-      p.prog,
-      p.wins,
-      p.total,
-    ])
-  if (kind === 'all')
-    rows = stats.map((p) => [
-      p.no,
-      p.name,
-      ...g.rounds.map((_, i) => {
-        const h = p.h.find((x) => x.i === i)
-        return h ? (h.other ? g.sides[h.side] + h.other : '轮空') + ' / ' + h.points : '—'
-      }),
-      p.points,
-      p.rank,
-    ])
-  if (kind === 'team')
-    rows = teamRanks(g, stats).map((x) => [
-      x.rank,
-      x.name,
-      x.chosen.map((p) => p.name).join('、'),
-      x.total,
-    ])
-  if (kind === 'match')
-    rows = rr.map((m, i) => [
-      i + 1,
-      by[m.a]?.name || '空位',
-      by[m.a]?.team,
-      by[m.b]?.name || '空位',
-      by[m.b]?.team,
-      label(g, m.result),
-    ])
-  return (
-    <section className="panel">
-      <div className="bar">
-        <Select value={kind} options={kinds} onChange={set} />
-        {isRound && (
-          <Select
-            value={index}
-            options={Object.fromEntries(g.rounds.map((_, i) => [i, '第 ' + (i + 1) + ' 轮']))}
-            onChange={(v) => at(+v)}
-          />
-        )}
-        <span className="grow" />
-        {rows && (
-          <button onClick={() => csv(title, [head, ...rows])}>
-            <FileDown />
-            导出 CSV
-          </button>
-        )}
-        <button className="primary" onClick={() => window.print()}>
-          <Printer />
-          打印 / PDF
-        </button>
-      </div>
-      <div className="report">
-        <h2>{title}</h2>
-        <p>
-          {ev.date}　{ev.place}
-        </p>
-        {rows ? (
-          <Table head={head} rows={rows} />
-        ) : kind === 'tree' ? (
-          <div className="tree">
-            {g.rounds.map((r, i) => (
-              <div key={i}>
-                <b>第 {i + 1} 轮</b>
-                {r.map((m, j) => (
-                  <article key={j}>
-                    {m.bronze ? '季军赛' : ''}
-                    {[m.a, m.b].map((n, k) => (
-                      <p key={k}>
-                        {by[n]?.name || '轮空'} {winner(m) === n && n ? ' ✓' : ''}
-                      </p>
-                    ))}
-                  </article>
-                ))}
-              </div>
-            ))}
-          </div>
-        ) : kind === 'cert' ? (
-          stats
-            .filter((p) => p.rank <= 3)
-            .map((p) => (
-              <div className="cert" key={p.no}>
-                <Trophy />
-                <h1>荣誉证书</h1>
-                <h2>{p.name}</h2>
-                <p>
-                  在 {ev.name} {g.name} 比赛中荣获
-                </p>
-                <h1>第 {p.rank} 名</h1>
-                {ev.date}
-              </div>
-            ))
-        ) : (
-          <div className="grid">
-            {rr.map((m, i) => (
-              <section className="slip" key={i}>
-                {g.name} · 第 {index + 1} 轮<h2>第 {i + 1} 台</h2>
-                {kind === 'slip' && (
-                  <>
-                    <p>
-                      {by[m.a]?.name}　VS　{by[m.b]?.name || '轮空'}
-                    </p>
-                    <p>结果 __________　裁判 __________</p>
-                  </>
-                )}
-              </section>
-            ))}
-          </div>
-        )}
-      </div>
-    </section>
-  )
+  const { ev, g, edit, flash } = useDesk()
+  return <ReportCenter ev={ev} g={g} edit={edit} flash={flash} />
 }
 function Data() {
   const { d, account, change, backup, go, flash } = useDesk()
@@ -2164,7 +2010,7 @@ function Data() {
           go(0)
       }
     } catch {
-      flash('请选择有效的司南围棋编排 JSON 备份')
+      flash('请选择有效的司南比赛编排 JSON 备份')
     }
   }
   return (
@@ -2190,7 +2036,7 @@ function Data() {
 function Guide() {
   return (
     <section className="panel prose">
-      <h2>围棋编排指南</h2>
+      <h2>比赛编排指南</h2>
       <h3>1　建赛与编号</h3>
       <p>
         从「赛事管理」新建赛事，选择项目、赛制、轮数及计分规则。同一赛事可以添加多个组别。参赛名单支持逐人录入和从
@@ -2212,7 +2058,7 @@ function Guide() {
         备份。请定期保存独立备份。
       </p>
       <p>
-        司南围棋编排支持本机使用。样例回放范围见源码中的 research 与
+        司南比赛编排支持本机使用。样例回放范围见源码中的 research 与
         tests，复杂积分赛分组与原软件可能不同，正式使用前请用比赛规程复核。
       </p>
     </section>

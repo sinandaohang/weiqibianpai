@@ -1,7 +1,7 @@
 import { validate } from './data.js'
 import { newGroup } from './engine.js'
 
-export const product = '司南围棋编排'
+export const product = '司南比赛编排'
 export const guestKey = 'sinan.weiqi.guest.v2'
 export function emptyWorkspace() {
   return {

@@ -1228,3 +1228,33 @@ article button[aria-pressed='true'] {
 }
 @media print { .cloud-error,.entry { display:none } }
 
+.top .event-switch{width:clamp(130px,20vw,340px);min-width:0;text-overflow:ellipsis;font-size:14px;font-weight:500;color:#135b53;background-color:#f5fbfa;border-color:#d2e7e3}
+.top strong,.top button{flex-shrink:0}
+@media screen and (max-width:1050px){.top .saved{display:none}}
+@media screen and (max-width:610px){.top{flex-wrap:wrap;height:auto;padding:10px 12px}.top .event-switch{flex:1}.top .grow{display:none}}
+@media screen and (max-width:420px){.top .event-switch{order:5;flex:0 0 100%}.top .grow{display:block}}
+.reports-panel .form-select{min-width:min(225px,100%);max-width:100%;color:#135b53;font-weight:600}
+.report-control{padding:0 22px;font-size:13px;color:#466467}
+.report-control summary{cursor:pointer;padding:6px 0}
+.report-control label{display:inline-flex;align-items:center;gap:10px}
+.report-control input{max-width:185px}
+.report-meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0}
+.report-control textarea{width:100%;min-height:88px;margin:8px 0}
+.report-nav{font-size:13px;color:#53676c;margin:12px 0}
+.report-canvas{background:#e7edee;padding:20px;overflow:auto}
+.form-paper{position:relative;overflow:hidden;background:white;color:#000;margin:auto;box-shadow:0 2px 8px #24353a20;font-weight:400;letter-spacing:normal;line-height:1.1;text-align:left}
+.form-paper svg{max-width:none;flex:none;color:black}
+.sinan-doc{width:21cm;min-height:29.7cm;line-height:1.2;outline:none}
+.sinan-doc p{color:black}
+.sinan-doc table{width:100%;min-width:0;border-spacing:0}
+.sinan-doc td{white-space:normal;padding:0;height:auto;text-align:inherit;color:black}
+.sinan-doc tr{background:none}
+@media screen{.report-more{display:none}}
+@media print{
+ .reports-panel,.report-canvas,.form-paper,.app main,.body,.app{box-shadow:none!important;margin:0!important;padding:0;border:none!important;max-width:none!important;background:white!important}
+ .app,.app main,.body,.reports-panel,.report-canvas{display:block!important;width:auto!important;overflow:visible!important;min-height:0!important;height:auto!important}
+ .report-control,.account-warning{display:none!important}
+ .report-current,.report-more{break-after:page}
+ .report-canvas>div:last-child{break-after:auto}
+ .form-paper:not(.sinan-doc){break-inside:avoid}
+}

@@ -163,6 +163,17 @@ test('离线单文件在 DOM 适配器中启动并完成建赛、名单、登分
     .props.onChange({ target: { value: '回放测试' } })
   await pause(15)
   await form()
+  assert.match(root.textContent, /我的赛事/)
+  assert.doesNotMatch(root.textContent, /进入组别/)
+  const switchEvent = async (value) => {
+    root.find((x) => x.props['aria-label'] === '切换赛事').props.onChange({ target: { value } })
+    await pause(15)
+  }
+  await switchEvent('0')
+  await click('参赛名单')
+  assert.match(root.textContent, /青松杯围棋公开赛/)
+  await switchEvent('1')
+  assert.match(root.textContent, /回放测试/)
   await click('批量导入')
   root.find((x) => x.tagName === 'TEXTAREA').props.onChange({ target: { value: '甲\n乙\n丙\n丁' } })
   await pause(12)

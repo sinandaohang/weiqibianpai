@@ -1,4 +1,4 @@
-name: 司南围棋编排 · GitHub Pages
+name: 司南比赛编排 · GitHub Pages
 on:
   workflow_dispatch:
   push:
@@ -39,12 +39,17 @@ jobs:
       - run: npm run build:pages
       - name: Check login and guest mode in Chrome
         run: |
-          python3 -m http.server 4100 --directory dist --bind 127.0.0.1 &
+          cp -R dist "$RUNNER_TEMP/browser"
+          cp tests/browser.mjs "$RUNNER_TEMP/browser/"
+          sed -i 's|</body>|<script type="module" src="./browser.mjs"></script></body>|' "$RUNNER_TEMP/browser/index.html"
+          python3 -m http.server 4100 --directory "$RUNNER_TEMP/browser" --bind 127.0.0.1 &
           trap 'kill $!' EXIT
           sleep 1
-          google-chrome --headless --disable-gpu --virtual-time-budget=5000 --dump-dom http://127.0.0.1:4100/ > "$RUNNER_TEMP/login.html"
-          grep -q '登录赛事工作台' "$RUNNER_TEMP/login.html"
-          grep -q '仅在本机使用' "$RUNNER_TEMP/login.html"
+          google-chrome --headless --disable-gpu --virtual-time-budget=18000 --dump-dom http://127.0.0.1:4100/ > "$RUNNER_TEMP/login.html"
+          grep -q 'data-verified="true"' "$RUNNER_TEMP/login.html" || {
+            grep -o 'data-failure="[^"]*"' "$RUNNER_TEMP/login.html" || true
+            exit 1
+          }
       - name: Check static configuration
         run: |
           grep -q 'weiqi_access_v1' dist/app.js
@@ -79,7 +84,7 @@ jobs:
             if curl -fsSL --max-time 12 "$site/version.txt?v=$GITHUB_SHA" -o version.txt &&
                grep -Fxq "$GITHUB_SHA" version.txt &&
                curl -fsSL --max-time 12 "$site/" -o index.html &&
-               grep -q '司南围棋编排' index.html &&
+               grep -q '司南比赛编排' index.html &&
                curl -fsSL --max-time 12 "$site/app.js" -o app.js &&
                test "$(wc -c < app.js)" -gt 100000 &&
                curl -fsSL --max-time 12 "$site/style.css" -o style.css &&
