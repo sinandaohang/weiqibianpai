@@ -145,7 +145,14 @@ test('离线单文件在 DOM 适配器中启动并完成建赛、名单、登分
   win.window = win
   win.self = win
   vm.runInNewContext(html.match(/<script>([\s\S]*)<\/script>/)[1], win)
-  await pause(35)
+  const waitFor = async (predicate) => {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      if (predicate()) return
+      await pause(10)
+    }
+    assert.fail('等待界面更新超时 ' + root.textContent.slice(-100))
+  }
+  await waitFor(() => root.textContent.includes('青松杯围棋公开赛'))
   const click = async (name) => {
     const btn = root.find(
       (x) => x.tagName === 'BUTTON' && (x.textContent.trim() === name || x.props.title === name),
@@ -159,18 +166,27 @@ test('离线单文件在 DOM 适配器中启动并完成建赛、名单、登分
     await pause(15)
   }
   assert.ok(root.textContent.includes('青松杯围棋公开赛'))
+  const selectedRound = (label) =>
+    root.find(
+      (x) => x.tagName === 'BUTTON' && x.props.className === 'chosen' && x.textContent.trim() === label,
+    )
   await click('第 1 轮')
+  await waitFor(() => selectedRound('第 1 轮'))
   await click('打印本轮对阵')
   assert.match(printed, /第1轮编排对阵表/)
   await click('成绩排名')
-  const cutoff = root.find((x) => x.props['aria-label'] === '排名截止轮次')
+  const currentCutoff = () => root.find((x) => x.props['aria-label'] === '排名截止轮次')
+  await waitFor(currentCutoff)
+  const cutoff = currentCutoff()
   cutoff.props.onChange({ target: { value: '2' } })
-  await pause(15)
+  await waitFor(() => currentCutoff().props.value === '2')
   await click('打印')
   assert.match(printed, /名次表/)
   assert.match(printed, /第2轮/)
   await click('对阵编排')
+  await waitFor(() => selectedRound('第 1 轮'))
   await click('第 3 轮')
+  await waitFor(() => selectedRound('第 3 轮'))
   await click('快速登分')
   await click('确认保存')
   await click('赛事管理')

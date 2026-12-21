@@ -316,9 +316,6 @@ export default function App({ initialPage = 3, account }) {
       setSaved(false)
     }
   }, [])
-  useEffect(() => {
-    setRi(last)
-  }, [d.ei, d.gi, last])
   function flash(s) {
     clearTimeout(timer.current)
     setMsg(s)
@@ -337,6 +334,9 @@ export default function App({ initialPage = 3, account }) {
       } catch {
         setSaved(false)
       }
+      // Select the newest round in the same update as its workspace change.
+      const nextLast = data.events[data.ei].groups[data.gi].rounds.length - 1
+      if (data.ei !== d.ei || data.gi !== d.gi || nextLast !== last) setRi(nextLast)
       setD(data)
       if (success) flash(success)
       return true
