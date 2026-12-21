@@ -45,7 +45,7 @@ async function run() {
   click('报表中心')
   await waitFor(() => document.querySelector('.form-paper')?.textContent.includes('第1轮编排对阵表'))
   const select = document.querySelector('.form-select')
-  if (select.options.length !== 84) throw Error('Catalog missing')
+  if (select.options.length !== 85) throw Error('Catalog missing')
   for (const option of select.options) {
     document.body.dataset.stage = 'template ' + option.value
     select.value = option.value

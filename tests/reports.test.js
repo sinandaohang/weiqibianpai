@@ -9,7 +9,7 @@ import { reportData, paginate, leaves, read } from '../src/reports.js'
 import { demo } from '../src/data.js'
 import { standings, newGroup, person } from '../src/engine.js'
 const require = createRequire(import.meta.url)
-const forms = require('../src/layouts.json'),
+const manifest = require('./report-files.json'),
   tc = require('../src/traditional.json'),
   docs = require('../src/documents.json')
 const bundle = await build({
@@ -22,17 +22,24 @@ const bundle = await build({
 })
 const mod = { exports: {} }
 Function('module', 'exports', 'require', bundle.outputFiles[0].text)(mod, mod.exports, require)
-const { Sheet, catalog } = mod.exports
+const { Sheet, catalog, forms } = mod.exports
 const ev = demo().events[0],
   g = ev.groups[0]
 const render = (component, props) => renderToStaticMarkup(React.createElement(component, props))
-test('50 个简体目录模板、27 个繁体模板及 5 份文书都可从报表中心选择', () => {
+test('51 个简体目录模板、27 个繁体模板及 5 份文书都可从报表中心选择', () => {
   const list = Object.values(catalog).flat()
   assert.deepEqual(
     [forms, tc, docs].map((x) => Object.keys(x).length),
-    [50, 27, 5],
+    [51, 27, 5],
   )
   assert.equal(list.length, new Set(list).size)
+  const files = [
+    ...Object.keys({ ...forms, ...tc }).map((k) => k + '.grf'),
+    ...Object.keys(docs).map((k) => k + '.rtf'),
+  ]
+  assert.deepEqual(files.sort(), Object.keys(manifest).sort())
+  assert.equal(manifest['等级分计算表(定台).grf'], manifest['等级分计算表(定台)WQ.grf'])
+  assert.deepEqual(forms['等级分计算表(定台)'], forms['等级分计算表(定台)WQ'])
   for (const k in { ...forms, ...tc, ...docs }) assert.ok(list.includes(k), k)
   for (const doc of Object.values(docs)) {
     assert.match(inflateSync(Buffer.from(doc.rtf, 'base64')).toString(), /^\{\\rtf1/)

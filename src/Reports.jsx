@@ -5,9 +5,11 @@ import QRCode from 'qrcode-terminal/vendor/QRCode/index.js'
 import { FileDown, Printer } from 'lucide-react'
 import { saveFile, csv } from './data.js'
 import { leaves, paginate, read, reportData } from './reports.js'
-import forms from './layouts.json'
+import baseForms from './layouts.json'
 import traditional from './traditional.json'
 import documents from './documents.json'
+// The two fixed-board rating templates in 3.992 have identical bytes.
+export const forms = { ...baseForms, '等级分计算表(定台)': baseForms['等级分计算表(定台)WQ'] }
 const layouts = {
   ...forms,
   ...traditional,
