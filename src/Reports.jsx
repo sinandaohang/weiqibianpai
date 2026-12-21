@@ -1,10 +1,11 @@
+import { flushSync } from 'react-dom'
 import award from './award.js'
 import teamAward from './teamAward.js'
 import React, { useMemo, useState, useEffect, useRef } from 'react'
 import QRCode from 'qrcode-terminal/vendor/QRCode/index.js'
 import { FileDown, Printer } from 'lucide-react'
 import { saveFile, csv } from './data.js'
-import { leaves, paginate, read, reportData } from './reports.js'
+import { leaves, paginate, read, reportData, matchReport } from './reports.js'
 import baseForms from './layouts.json'
 import traditional from './traditional.json'
 import documents from './documents.json'
@@ -345,7 +346,7 @@ function GridBlock({ item, layout: l, ctx }) {
   const args = { ctx: data, w, font, cols, group: block }
   const bottom = gh + hh + bh
   return (
-    <div style={box(x, y, w, bottom)}>
+    <div className="report-body-block" style={box(x, y, w, item.bodyHeight)}>
       <Controls s={l.GroupHeader} {...args} />
       {cols.length > 0 && bh + hh > 0 && (
         <div
@@ -402,8 +403,9 @@ function GridBlock({ item, layout: l, ctx }) {
         </div>
       )}
       <Controls s={l.GroupFooter} {...args} y={bottom} />
-      {hasTail && !l.signoff && (
-        <Controls s={l.ReportFooter} {...args} y={bottom + (l.GroupFooter?.h || 0)} />
+      {hasTail && <Controls s={l.ReportFooter} {...args} y={item.bodyHeight} />}
+      {l.signoff && (hasTail || l.signoff.certificate) && (
+        <Signoff layout={l} bodyEnd={l.signoff.bodyEnd ?? item.bodyHeight} />
       )}
     </div>
   )
@@ -428,7 +430,7 @@ function GradeGuides() {
     </div>
   )
 }
-function Signoff({ layout: l }) {
+function Signoff({ layout: l, bodyEnd }) {
   const { certificate, traditional, judge, director, host, date } = l.signoff
   const font = ['宋体', certificate ? 14 : 12, 0]
   const roles = certificate
@@ -445,8 +447,6 @@ function Signoff({ layout: l }) {
   const line = certificate ? 0.85 : 0.75
   const width = 8
   const height = (roles.length + (host ? 1 : 0) + 1) * line
-  const bottom = l.inset[3] + (l.PageFooter?.h || 0) + (certificate ? 0.2 : 0.3)
-  const right = l.inset[2] + (certificate ? 0.25 : 0.6)
   const dateY = height - line
   return (
     <div
@@ -454,8 +454,8 @@ function Signoff({ layout: l }) {
       aria-label="落款"
       style={{
         position: 'absolute',
-        bottom: cm(bottom),
-        right: cm(right),
+        top: cm(bodyEnd + 0.3),
+        right: 0,
         width: cm(width),
         height: cm(height),
       }}
@@ -517,18 +517,6 @@ export function Sheet({ model, g, number, pages, qr, now, pictures = new Map(), 
       {pages[number].map((item, i) => (
         <GridBlock key={i} item={item} layout={l} ctx={ctx} />
       ))}
-      {l.signoff && (l.signoff.certificate || number === pages.length - 1) && (
-        <>
-          {!l.signoff.certificate && (
-            <Controls
-              {...args}
-              s={l.ReportFooter}
-              y={h - b - (l.PageFooter?.h || 0) - l.ReportFooter.h}
-            />
-          )}
-          <Signoff layout={l} />
-        </>
-      )}
       <Controls {...args} s={l.PageFooter} y={h - b - (l.PageFooter?.h || 0)} />
     </section>
   )
@@ -553,8 +541,88 @@ function Document({ doc }) {
   )
 }
 
+function useReport(ev, g, id, round, options) {
+  const doc = documents[id],
+    source = layouts[id],
+    kind = source?.alias || id
+  const model = useMemo(
+    () => (doc ? null : reportData(source, kind, ev, g, round, options)),
+    [source, kind, ev, g, round, options, doc],
+  )
+  const pages = useMemo(() => (model ? paginate(model) : []), [model])
+  const qr = useMemo(() => codePath(options.url), [options.url])
+  const stamp = new Date(),
+    digits = (n) => String(n).padStart(2, '0')
+  const now =
+    stamp.getFullYear() +
+    '年' +
+    digits(stamp.getMonth() + 1) +
+    '月' +
+    digits(stamp.getDate()) +
+    '日 ' +
+    [stamp.getHours(), stamp.getMinutes(), stamp.getSeconds()].map(digits).join(':')
+  const [w, h] = source?.paper || [21, 29.7]
+  return { doc, kind, model, pages, qr, now, w, h, g, id, round }
+}
+function ReportPages({ report, actual = 0, pictures, stock }) {
+  const { doc, model, pages, qr, now, w, h, g, id, round } = report
+  return (
+    <>
+      <style>{'@page{size:' + cm(w) + ' ' + cm(h) + ';margin:0}'}</style>
+      <div className="report-canvas" data-report={id} data-round={round + 1}>
+        {doc ? (
+          <Document key={id} doc={doc} />
+        ) : (
+          pages.map((_, i) => (
+            <div key={i} className={i === actual ? 'report-current' : 'report-more'}>
+              <Sheet
+                model={model}
+                pages={pages}
+                number={i}
+                now={now}
+                g={g}
+                qr={qr}
+                pictures={pictures}
+                stock={stock}
+              />
+            </div>
+          ))
+        )}
+      </div>
+    </>
+  )
+}
+export function WorkReport({ ev, g, id, round, category }) {
+  const report = useReport(ev, g, id, round, { ...g.reportOptions, category })
+  return (
+    <div className="work-print">
+      <ReportPages report={report} />
+    </div>
+  )
+}
+// Render on demand so score entry never recomputes all printable pages.
+// beforeprint also covers the browser menu and Ctrl/Cmd+P.
+export function useReportPrint(props) {
+  const [printing, setPrinting] = useState(false)
+  const prepare = React.useCallback(() => flushSync(() => setPrinting(true)), [])
+  useEffect(() => {
+    const finish = () => setPrinting(false)
+    window.addEventListener('beforeprint', prepare)
+    window.addEventListener('afterprint', finish)
+    return () => {
+      window.removeEventListener('beforeprint', prepare)
+      window.removeEventListener('afterprint', finish)
+    }
+  }, [prepare])
+  function print() {
+    prepare()
+    window.print()
+  }
+  return { print, output: printing ? <WorkReport {...props} /> : null }
+}
+
 export default function Reports({ ev, g, edit, flash }) {
-  const [id, choose] = useState(g.mode === 'fixed' ? '台数编排表(定台)' : '台数编排表')
+  const [id, choose] = useState(matchReport(g))
   const [round, setRound] = useState(Math.max(0, g.rounds.length - 1))
   const [options, set] = useState(g.reportOptions || {})
   const [page, show] = useState(0)
@@ -583,26 +651,8 @@ export default function Reports({ ev, g, edit, flash }) {
     input.value = ''
     setPictures(data)
   }
-  const doc = documents[id],
-    source = layouts[id],
-    kind = source?.alias || id
-  const model = useMemo(
-    () => (doc ? null : reportData(source, kind, ev, g, round, options)),
-    [source, kind, ev, g, round, options, doc],
-  )
-  const pages = useMemo(() => (model ? paginate(model) : []), [model])
-  const qr = useMemo(() => codePath(options.url), [options.url])
-  const stamp = new Date(),
-    digits = (n) => String(n).padStart(2, '0')
-  const now =
-    stamp.getFullYear() +
-    '年' +
-    digits(stamp.getMonth() + 1) +
-    '月' +
-    digits(stamp.getDate()) +
-    '日 ' +
-    [stamp.getHours(), stamp.getMinutes(), stamp.getSeconds()].map(digits).join(':')
-  const [w, h] = source?.paper || [21, 29.7]
+  const report = useReport(ev, g, id, round, options)
+  const { doc, kind, model, pages, w, h } = report
   const actual = Math.min(page, Math.max(0, pages.length - 1))
   const personal = /证书|对局得分|等级分|积分卡/.test(kind)
   const poker = kind.includes('扑克')
@@ -642,7 +692,6 @@ export default function Reports({ ev, g, edit, flash }) {
     ])
   return (
     <section className="panel reports-panel">
-      <style>{'@page{size:' + cm(w) + ' ' + cm(h) + ';margin:0}'}</style>
       <div className="bar">
         <select aria-label="报表类型" className="form-select" value={id} onChange={select}>
           {Object.entries(groups).map(([title, list]) => (
@@ -798,26 +847,7 @@ export default function Reports({ ev, g, edit, flash }) {
           </>
         )}
       </div>
-      <div className="report-canvas">
-        {doc ? (
-          <Document key={id} doc={doc} />
-        ) : (
-          pages.map((_, i) => (
-            <div key={i} className={i === actual ? 'report-current' : 'report-more'}>
-              <Sheet
-                model={model}
-                pages={pages}
-                number={i}
-                now={now}
-                g={g}
-                qr={qr}
-                pictures={pictures}
-                stock={stock}
-              />
-            </div>
-          ))
-        )}
-      </div>
+      <ReportPages report={report} actual={actual} pictures={pictures} stock={stock} />
     </section>
   )
 }

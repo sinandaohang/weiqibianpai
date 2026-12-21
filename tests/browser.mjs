@@ -15,7 +15,7 @@ async function waitFor(predicate) {
   throw Error('Timed out at ' + document.body.dataset.stage)
 }
 function fill(input, text) {
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, text)
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, text)
   input.dispatchEvent(new Event('input', { bubbles: true }))
 }
 const has = (text) => document.body.textContent.includes(text)
@@ -35,6 +35,66 @@ async function create(name) {
   )
   if (has('进入组别')) throw Error('Unexpected group action')
 }
+async function checkPrinting() {
+  document.body.dataset.stage = 'print from pairings'
+  click('参赛名单')
+  await waitFor(() => has('批量导入'))
+  click('批量导入')
+  await waitFor(() => document.querySelector('textarea'))
+  fill(document.querySelector('textarea'), '黄一,甲队\n蓝二,乙队\n周三,甲队\n吴四,乙队')
+  await waitFor(() => has('识别 4 条'))
+  click('确认导入')
+  await waitFor(() => !document.querySelector('textarea'))
+  click('对阵编排')
+  await waitFor(() => has('生成首轮'))
+  click('生成首轮')
+  const button = '[aria-label="打印本轮对阵"]'
+  await waitFor(() => document.querySelector(button))
+  const input = document.querySelector('input[placeholder="查找姓名或编号"]')
+  fill(input, '黄一')
+  await waitFor(() => document.querySelectorAll('.matchesTable tbody tr').length === 1)
+  const original = window.print
+  let capture
+  window.print = () => {
+    window.dispatchEvent(new Event('beforeprint'))
+    capture = document.querySelector('.work-print .report-canvas')?.cloneNode(true)
+    window.dispatchEvent(new Event('afterprint'))
+  }
+  document.querySelector(button).click()
+  if (
+    input.value !== '黄一' ||
+    capture?.dataset.report !== '台数编排表' ||
+    !capture.textContent.includes('吴四')
+  )
+    throw Error('Incorrect match print')
+  const matchHTML = capture.outerHTML
+  await waitFor(() => !document.querySelector('.work-print'))
+  document.body.dataset.stage = 'print from standings'
+  click('成绩排名')
+  await waitFor(() => document.querySelector('[aria-label="排名类别"]'))
+  click('打印')
+  if (capture?.dataset.report !== '名次表') throw Error('Missing ranking print')
+  const rankHTML = capture.outerHTML
+  await waitFor(() => !document.querySelector('.work-print'))
+  const choice = document.querySelector('[aria-label="排名类别"]')
+  choice.value = '甲队'
+  choice.dispatchEvent(new Event('change', { bubbles: true }))
+  await waitFor(() => !has('吴四'))
+  click('打印')
+  if (!capture?.textContent.includes('黄一') || capture.textContent.includes('吴四'))
+    throw Error('Incorrect category print')
+  window.print = original
+  click('报表中心')
+  await waitFor(() => document.querySelector('.form-select'))
+  if (document.querySelector('.report-canvas').outerHTML !== matchHTML)
+    throw Error('Pairing report and preview differ')
+  const id = document.querySelector('.form-select')
+  id.value = '名次表'
+  id.dispatchEvent(new Event('change', { bubbles: true }))
+  await waitFor(() => document.querySelector('.report-canvas').dataset.report === '名次表')
+  if (document.querySelector('.report-canvas').outerHTML !== rankHTML)
+    throw Error('Ranking report and preview differ')
+}
 async function run() {
   await waitFor(() => has('登录赛事工作台'))
   click('仅在本机使用')
@@ -49,7 +109,7 @@ async function run() {
   await new Promise((resolve) => setTimeout(resolve, 30))
   click('创建组别')
   await waitFor(() => has('新组别测试') && !document.querySelector(groupField))
-  const savedLocal = localStorage.getItem('sinan.weiqi.guest.v2')
+  let savedLocal = localStorage.getItem('sinan.weiqi.guest.v2')
   if (JSON.parse(savedLocal).events[0].groups.length !== 2) throw Error('Missing second group')
   document.body.dataset.stage = 'reports'
   click('报表中心')
@@ -73,12 +133,17 @@ async function run() {
       throw Error('Missing signature ' + option.value)
     if (signoff) {
       const sheet = paper.getBoundingClientRect(),
-        rect = signoff.getBoundingClientRect()
+        rect = signoff.getBoundingClientRect(),
+        body = signoff.closest('.report-body-block').getBoundingClientRect()
+      if (
+        !option.textContent.includes('证书') &&
+        (rect.top < body.bottom + 9 || rect.top > body.bottom + 14)
+      )
+        throw Error('Signature not following body ' + option.value)
       if (
         rect.right > sheet.right ||
         rect.bottom > sheet.bottom ||
-        rect.right < sheet.left + sheet.width * 0.7 ||
-        rect.top < sheet.top + sheet.height * 0.62
+        Math.abs(rect.right - body.right) > 1
       )
         throw Error('Signature position ' + option.value)
     }
@@ -88,6 +153,8 @@ async function run() {
     )
       throw Error('Layout ' + option.value)
   }
+  await checkPrinting()
+  savedLocal = localStorage.getItem('sinan.weiqi.guest.v2')
   document.body.dataset.stage = 'exit'
   document.querySelector('.account-exit').click()
   await waitFor(() => has('登录赛事工作台'))

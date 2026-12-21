@@ -22,14 +22,14 @@ const src = await build({
 })
 const mod = { exports: {} }
 Function('module', 'exports', 'require', src.outputFiles[0].text)(mod, mod.exports, require)
-const { Sheet } = mod.exports
+const { Sheet, WorkReport } = mod.exports
 const dir = mkdtempSync(join(tmpdir(), 'print-'))
 try {
   const forms = require('../src/layouts.json'),
     ev = demo().events[0],
     g = ev.groups[0]
   const css = readFileSync('src/app.css', 'utf8')
-  for (const kind of ['台数编排表', '对局计分卡', '积分卡', '荣誉证书']) {
+  for (const kind of ['台数编排表', '名次表', '团队积分', '对局计分卡', '积分卡', '荣誉证书']) {
     const model = reportData(forms[kind], kind, ev, g, 2, { top: 1 })
     const pages = paginate(model)
     const [w, h] = model.layout.paper
@@ -43,6 +43,12 @@ try {
           '</div>',
       )
       .join('')
+    const quick = ['台数编排表', '名次表', '团队积分'].includes(kind)
+    const markup = quick
+      ? renderToStaticMarkup(React.createElement(WorkReport, { ev, g, id: kind, round: 2 })) +
+        '<div style="height:60cm">操作面板</div>'
+      : '<div class="report-canvas">' + body + '</div>'
+    if (quick) assert.ok(markup.includes(body))
     const f = join(dir, 'sheet.html'),
       print = join(dir, 'sheet.pdf')
     writeFileSync(
@@ -53,9 +59,9 @@ try {
         w +
         'cm ' +
         h +
-        'cm;margin:0}</style><div class="app"><main><div class="body"><section class="panel reports-panel"><div class="report-canvas">' +
-        body +
-        '</div></section></div></main></div>',
+        'cm;margin:0}</style><div class="app"><main><div class="body"><section class="panel">' +
+        markup +
+        '</section></div></main></div>',
     )
     execFileSync(
       'google-chrome',

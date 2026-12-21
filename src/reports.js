@@ -197,6 +197,24 @@ function roundsFor(g, p, by, n, kind) {
     return data
   })
 }
+export const matchReport = (g) => (g.mode === 'fixed' ? '台数编排表(定台)' : '台数编排表')
+export function rankingReport(g, team) {
+  if (!team) return '名次表'
+  return { rank: '团队名次', points: '团队积分', total: '团队成绩' }[g.teamWay] || '团队成绩'
+}
+// Filtering must not change opponents or tiebreak scores. Renumber ties only
+// after the standings for the entire group have been computed.
+export function categoryStandings(stats, category) {
+  if (!category) return stats
+  const ranks = new Map()
+  return stats
+    .filter((p) => p.team === category || p.sex === category)
+    .map((p, i) => {
+      if (!p.rank) return p
+      if (!ranks.has(p.rank)) ranks.set(p.rank, i + 1)
+      return { ...p, rank: ranks.get(p.rank) }
+    })
+}
 function teams(ev, g, kind, i) {
   const groups = kind.startsWith('多组') ? ev.groups : [g],
     way = kind.endsWith('名次') ? 'rank' : kind.endsWith('积分') ? 'points' : g.teamWay
@@ -311,6 +329,7 @@ function prepareSignoff(layout, kind, meta, options) {
   if (certificate) {
     const body = layout.columns[0]
     body.items = body.items.filter((c) => !['主办单位', 'organizer', '时间', 'time'].includes(c.param))
+    layout.signoff.bodyEnd = Math.max(...body.items.map((c) => c.rect[1] + c.rect[3]))
     return
   }
   // Leave the left side free for the existing QR code and first-move note.
@@ -398,8 +417,15 @@ export function reportData(source, kind, ev, g, i, options = {}) {
           })),
         ),
     )
-  } else if (kind.includes('团队')) rows = teams(ev, g, kind, i)
-  else if (kind.includes('成绩表') && !kind.includes('扑克'))
+  } else if (kind.includes('团队')) {
+    rows = teams(ev, g, kind, i)
+    if (kind === '团队成绩') {
+      const total = layout.columns.find((c) => c.field === 'Sum')
+      if (total)
+        total.label =
+          { rank: '名次之和', points: '积分之和', total: '总得分之和' }[g.teamWay] || total.label
+    }
+  } else if (kind.includes('成绩表') && !kind.includes('扑克'))
     rows = allScores(layout, stats, g, n, kind.includes('空'), kind.includes('循环赛'))
   else if (/^(积分卡|等级分|对局得分表)/.test(kind)) {
     rows = selected.flatMap((p) => roundsFor(g, p, by, n, kind))
@@ -468,8 +494,10 @@ export function reportData(source, kind, ev, g, i, options = {}) {
     rows = g.rounds.flatMap((_, j) => matches(g, j, kind, options))
   } else if (kind.startsWith('对阵图') || kind.startsWith('OrCode')) rows = [{}]
   else {
-    rows = stats.map((p) => identity(p, g))
+    const ranked = kind.startsWith('名次表') ? categoryStandings(stats, options.category) : stats
+    rows = ranked.map((p) => identity(p, g))
     if (kind.startsWith('名次表')) {
+      if (options.category) meta.组别 = meta.Group = g.name + ' · ' + options.category
       meta.轮次 = meta.Round = rounds.length ? ' 第' + rounds.length + '轮' : ''
       if (kind === '名次表' && g.mode !== 'fixed')
         layout.columns = table([
@@ -483,7 +511,7 @@ export function reportData(source, kind, ev, g, i, options = {}) {
           ['总得分', 'summation'],
           ['名次', 'compositor', 1],
         ])
-      rows.forEach((r, j) => (r.wins = stats[j].wins))
+      rows.forEach((r, j) => (r.wins = ranked[j].wins))
       if (kind === '名次表横') {
         const h = layout.columns.find((x) => x.children)
         if (h)
@@ -491,7 +519,7 @@ export function reportData(source, kind, ev, g, i, options = {}) {
             col(String(j + 1), 'mc' + (j + 1), 1),
           )
         rounds.forEach((_, j) => {
-          const s = index(standings(g, rounds.slice(0, j + 1)))
+          const s = index(categoryStandings(standings(g, rounds.slice(0, j + 1)), options.category))
           rows.forEach((r) => (r['mc' + (j + 1)] = s[r.number]?.rank))
         })
       }
@@ -573,9 +601,21 @@ export function paginate({ layout: l, kind, rows }) {
       }
       const batch = block.slice(offset, offset + size)
       const hasTail = size === leftRows
-      pages.at(-1).push({ x: left + column * (width + l.gap), y, width, batch, block, offset, hasTail })
+      const bodyHeight = header + lines * size + footer
+      pages
+        .at(-1)
+        .push({
+          x: left + column * (width + l.gap),
+          y,
+          width,
+          batch,
+          block,
+          offset,
+          hasTail,
+          bodyHeight,
+        })
       offset += size
-      y += header + lines * size + footer + (hasTail ? tail : 0)
+      y += bodyHeight + (hasTail ? tail : 0)
       if (offset < block.length) next()
     }
   }

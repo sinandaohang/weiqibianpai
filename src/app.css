@@ -800,7 +800,7 @@ input[type='checkbox'] {
   border-radius: 9px;
   margin: 5px 0;
 }
-.print {
+.work-print {
   display: none;
 }
 @media (min-width: 961px) {
@@ -1066,11 +1066,8 @@ input[type='checkbox'] {
     border: 1px solid #bbb;
     font-size: 11px;
   }
-  .print {
-    display: block;
-    text-align: center;
-    margin: 12px;
-  }
+  .work-print { display: block; }
+  .work-print ~ * { display: none !important; }
   tr {
     break-inside: avoid;
   }

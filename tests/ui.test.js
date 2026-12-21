@@ -120,8 +120,11 @@ test('离线单文件在 DOM 适配器中启动并完成建赛、名单、登分
   const root = doc.createElement('div')
   doc.body = doc.createElement('body')
   doc.documentElement = doc.createElement('html')
-  let saved
+  let saved, printed
   const win = {
+    print() {
+      printed = root.find((x) => x.props.className === 'report-canvas')?.textContent
+    },
     HTMLElement: Element,
     HTMLIFrameElement: class {},
     document: doc,
@@ -156,6 +159,18 @@ test('离线单文件在 DOM 适配器中启动并完成建赛、名单、登分
     await pause(15)
   }
   assert.ok(root.textContent.includes('青松杯围棋公开赛'))
+  await click('第 1 轮')
+  await click('打印本轮对阵')
+  assert.match(printed, /第1轮编排对阵表/)
+  await click('成绩排名')
+  const cutoff = root.find((x) => x.props['aria-label'] === '排名截止轮次')
+  cutoff.props.onChange({ target: { value: '2' } })
+  await pause(15)
+  await click('打印')
+  assert.match(printed, /名次表/)
+  assert.match(printed, /第2轮/)
+  await click('对阵编排')
+  await click('第 3 轮')
   await click('快速登分')
   await click('确认保存')
   await click('赛事管理')

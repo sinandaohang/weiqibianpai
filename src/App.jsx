@@ -1,4 +1,5 @@
-import ReportCenter from './Reports.jsx'
+import ReportCenter, { useReportPrint } from './Reports.jsx'
+import { categoryStandings, matchReport, rankingReport } from './reports.js'
 import { replay, auditMoves, compareMethods, replayMethods } from './replay.js'
 import { readJet } from './jet.js'
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react'
@@ -1263,6 +1264,7 @@ function Matches() {
   const remaining = rr.length - done,
     full = last + 1 >= maxRounds(g),
     final = g.rounds[last]
+  const { print, output } = useReportPrint({ ev, g, id: matchReport(g), round: ri })
   const items = rr
     .map((m, i) => ({ m, i }))
     .filter(({ m }) => (!pending || !m.result) && (!q || match(by[m.a], q) || match(by[m.b], q)))
@@ -1295,6 +1297,7 @@ function Matches() {
   }
   return (
     <section className="panel matches">
+      {output}
       <div className="roundline">
         <div className="tabs">
           {g.rounds.map((r, i) => (
@@ -1363,20 +1366,9 @@ function Matches() {
                 快速登分
               </button>
             )}
-            <Icon
-              icon={Printer}
-              title="打印本轮对阵"
-              onClick={() => {
-                filter(false)
-                set('')
-                setTimeout(() => window.print(), 60)
-              }}
-            />
+            <Icon icon={Printer} title="打印本轮对阵" onClick={print} />
             <Icon icon={SlidersHorizontal} title="编排选项与轮次操作" onClick={() => show('options')} />
           </div>
-          <h2 className="print">
-            {ev.name} · {g.name} 第 {ri + 1} 轮对阵表
-          </h2>
           <div className="scroll">
             <table className="matchesTable">
               <thead>
@@ -1919,21 +1911,23 @@ function Ranking() {
       .filter(Boolean)
       .map((s) => [s, s]),
   )
-  const data = category ? stats.filter((x) => x.team === category || x.sex === category) : stats
+  const data = categoryStandings(stats, category)
+  const { print, output } = useReportPrint({
+    ev,
+    g,
+    id: rankingReport(g, team),
+    round: round ? Number(round) - 1 : Math.max(0, g.rounds.length - 1),
+    category: team ? '' : category,
+  })
   const head = team
     ? ['名次', '团队', '入选队员', '团体成绩']
     : ['名次', '编号', '姓名 / 队名', '单位', ...keys.map((k) => ties[k])]
   const rows = team
     ? teamRanks(g, stats).map((t) => [t.rank, t.name, t.chosen.map((x) => x.name).join('、'), t.total])
-    : data.map((p, i) => [
-        !p.rank ? '—' : category ? data.findIndex((x) => x.rank === p.rank) + 1 : p.rank,
-        num(p.no),
-        p.name,
-        p.team,
-        ...keys.map((k) => fmt(p[k])),
-      ])
+    : data.map((p) => [p.rank || '—', num(p.no), p.name, p.team, ...keys.map((k) => fmt(p[k]))])
   return (
     <section className="panel">
+      {output}
       <div className="bar">
         <h2>{g.closed ? '最终排名' : '即时排名'}</h2>
         {g.mode === 'sum' && (
@@ -1942,6 +1936,7 @@ function Ranking() {
           </button>
         )}
         <Select
+          aria-label="排名截止轮次"
           value={round}
           onChange={till}
           options={{
@@ -1949,20 +1944,24 @@ function Ranking() {
             ...Object.fromEntries(g.rounds.map((_, i) => [i + 1, '截至第 ' + (i + 1) + ' 轮'])),
           }}
         />
-        {!team && <Select value={category} onChange={cat} options={{ '': '全部成员', ...groups }} />}
+        {!team && (
+          <Select
+            aria-label="排名类别"
+            value={category}
+            onChange={cat}
+            options={{ '': '全部成员', ...groups }}
+          />
+        )}
         <span className="grow" />
         <button onClick={() => csv(g.name + '排名', [head, ...rows])}>
           <FileDown />
           导出排名
         </button>
-        <button onClick={() => window.print()}>
+        <button onClick={print}>
           <Printer />
           打印
         </button>
       </div>
-      <h2 className="print">
-        {ev.name} · {g.name} {team ? '团体' : ''}排名
-      </h2>
       <p className="meta">
         排名依据　
         {team

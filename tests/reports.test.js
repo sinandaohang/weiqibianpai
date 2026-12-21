@@ -5,7 +5,15 @@ import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { reportData, paginate, leaves, read } from '../src/reports.js'
+import {
+  reportData,
+  paginate,
+  leaves,
+  read,
+  matchReport,
+  rankingReport,
+  categoryStandings,
+} from '../src/reports.js'
 import { demo } from '../src/data.js'
 import { standings, newGroup, person } from '../src/engine.js'
 const require = createRequire(import.meta.url)
@@ -176,4 +184,62 @@ test('证书逐张使用主办单位和中文日期，计分卡仍可逐台签�
   const html = render(Sheet, { model, number: 0, pages: paginate(model), g })
   assert.match(html, /签名/)
   assert.doesNotMatch(html, /report-signoff/)
+})
+
+test('快捷打印按模式和团体计分方式选择报表，分类排名保留并列名次', () => {
+  assert.equal(matchReport(g), '台数编排表')
+  assert.equal(matchReport({ ...g, mode: 'fixed' }), '台数编排表(定台)')
+  for (const [teamWay, form] of Object.entries({
+    rank: '团队名次',
+    points: '团队积分',
+    total: '团队成绩',
+  })) {
+    const group = { ...g, mode: 'sum', teamWay }
+    assert.equal(rankingReport(group, false), '名次表')
+    assert.equal(rankingReport(group, true), form)
+    const report = reportData(forms[form], form, ev, group, 0)
+    assert.ok(report.rows.length)
+    assert.ok(
+      leaves(report.layout.columns).some(
+        (c) => c.label === { rank: '名次之和', points: '积分之和', total: '总得分之和' }[teamWay],
+      ),
+    )
+  }
+  const stats = [
+    { team: '甲', rank: 1 },
+    { team: '乙', rank: 2 },
+    { team: '乙', rank: 2 },
+    { team: '乙', rank: 4 },
+  ]
+  assert.deepEqual(
+    categoryStandings(stats, '乙').map((p) => p.rank),
+    [1, 1, 3],
+  )
+  const category = g.players[0].team
+  const report = reportData(forms.名次表, '名次表', ev, g, 0, { category })
+  assert.deepEqual(
+    report.rows.map((r) => [r.name, r.compositor, r.integral]),
+    categoryStandings(standings(g, g.rounds.slice(0, 1)), category).map((p) => [
+      p.name,
+      p.rank,
+      p.points,
+    ]),
+  )
+})
+test('落款跟随末行，长表分页后不出现只有落款的空页', () => {
+  for (const size of [1, 2, 14, 18, 19, 20, 21, 22, 23, 24, 38, 59, 127]) {
+    const group = newGroup({
+      players: Array.from({ length: size }, (_, i) => person('选手' + i, i + 1)),
+    })
+    const model = reportData(forms.名次表, '名次表', ev, group, 0, { host: '组委会' })
+    const pages = paginate(model)
+    const last = pages.at(-1).at(-1)
+    assert.ok(last.batch.length > 0)
+    const html = render(Sheet, { model, g: group, pages, number: pages.length - 1 })
+    const offset = Number(html.match(/class="report-signoff"[^>]*top:([.\d]+)cm/)?.[1])
+    assert.ok(Math.abs(offset - last.bodyHeight - 0.3) < 0.001)
+    assert.ok(
+      Math.abs(last.bodyHeight - model.layout.head.h - last.batch.length * model.layout.body.h) < 0.001,
+    )
+  }
 })
