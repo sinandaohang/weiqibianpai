@@ -1,4 +1,6 @@
-import React, { useMemo, useState } from 'react'
+import award from './award.js'
+import teamAward from './teamAward.js'
+import React, { useMemo, useState, useEffect, useRef } from 'react'
 import QRCode from 'qrcode-terminal/vendor/QRCode/index.js'
 import { FileDown, Printer } from 'lucide-react'
 import { saveFile, csv } from './data.js'
@@ -191,15 +193,14 @@ function Diagram({ rounds, g, vertical }) {
   )
 }
 function formatText(t, ctx) {
-  return (t || '')
-    .replace(/\[#(.*?)(?:#\]|\])/g, (_, token) => {
-      const [key, fmt] = token.replace(/#$/, '').split(':')
-      let v = read(ctx, key)
-      if (ctx.最高分 && key.startsWith('Sum(得分)+')) v = ctx['Sum(得分)'] + (ctx['Sum(累分)'] || 0) / (ctx.最高分 / 2)
-      if (typeof v === 'number' && fmt === '0.00') return v.toFixed(2)
-      return precision(v)
-    })
-    .replaceAll('[#[*]#]', '')
+  return (t || '').replaceAll('[#[*]#]', '').replace(/\[#(.*?)(?:#\]|\])/g, (_, token) => {
+    const [key, fmt] = token.replace(/#$/, '').split(':')
+    let v = read(ctx, key)
+    if (ctx.最高分 && key.startsWith('Sum(得分)+'))
+      v = ctx['Sum(得分)'] + (ctx['Sum(累分)'] || 0) / (ctx.最高分 / 2)
+    if (typeof v === 'number' && fmt === '0.00') return v.toFixed(2)
+    return precision(v)
+  })
 }
 function Controls({ s, ctx, x = 0, y = 0, w, h = s?.h, font, cols = [], group = [] }) {
   if (!s || !h) return null
@@ -254,7 +255,21 @@ function Controls({ s, ctx, x = 0, y = 0, w, h = s?.h, font, cols = [], group = 
         </svg>
       ) : null
     }
-    if (c.type === 'Picture') return null
+    if (c.type === 'Picture') {
+      const src = c.field ? ctx._pictures.get(ctx.Name || ctx.姓名) : ctx._pictures.get(null)
+      if (src) return <img key={i} src={src} alt="" style={{ ...at, objectFit: 'contain' }} />
+      if (!c.field)
+        return (
+          <svg key={i} viewBox="0 0 36 36" style={at} aria-label="司南">
+            <rect width="36" height="36" rx="9" fill="#4ed8bf" />
+            <path d="M11 5v26m14-26v26M5 11h26M5 25h26" stroke="#10343e" strokeWidth="1.5" />
+            <circle cx="11" cy="11" r="5.5" fill="#10343e" />
+            <circle cx="25" cy="25" r="5.5" fill="white" />
+          </svg>
+        )
+      return null
+    }
+    if (c.text?.includes('照片') && ctx._pictures.has(ctx.Name || ctx.姓名)) return null
     let text =
       c.type === 'SystemVar'
         ? ctx._serial
@@ -282,6 +297,7 @@ function Controls({ s, ctx, x = 0, y = 0, w, h = s?.h, font, cols = [], group = 
 }
 function geometry(columns, w) {
   const flat = leaves(columns)
+  if (!flat.length) return []
   const scale = w / flat.reduce((s, c) => s + c.w, 0)
   let x = 0
   return flat.map((c) => {
@@ -398,13 +414,34 @@ function GridBlock({ item, layout: l, ctx }) {
     </div>
   )
 }
-export function Sheet({ model, g, number, pages, qr, now }) {
+function GradeGuides() {
+  return (
+    <div className="grade-guides" aria-hidden="true">
+      <div style={{ ...box(2.40771, 3.19604, 3.01625, 3.81), border: '1px dashed' }}>照片</div>
+      {['姓名', '性别', '出生年月', '证件号', '单位', '证书编号'].map((name, i) => (
+        <div
+          key={i}
+          style={{
+            ...box(0.25, 7.8 + i * 0.8 + (i === 5 ? 0.2 : 0), 7, 0.8),
+            borderBottom: '1px solid',
+          }}
+        >
+          {name}
+        </div>
+      ))}
+      <div style={box(11, 2.1, 1.8, 1)}>赛事</div>
+      <div style={box(10.4, 3.6, 1.9, 1)}>组别</div>
+    </div>
+  )
+}
+export function Sheet({ model, g, number, pages, qr, now, pictures = new Map(), stock = false }) {
   const { layout: l, meta, kind, rounds } = model
   const [w, h] = l.paper,
     [x, y, r, b] = l.inset
   const ctx = {
     ...meta,
     ...pages[number][0].batch[0],
+    _pictures: pictures,
     _poster: kind === 'OrCodeImg',
     _qr: qr,
     _g: g,
@@ -419,6 +456,15 @@ export function Sheet({ model, g, number, pages, qr, now }) {
   const args = { ctx, x, w: w - x - r, font: l.font, cols: geometry(l.columns, w - x - r) }
   return (
     <section className="form-paper" style={{ width: cm(w), height: cm(h) }}>
+      {kind === '段级位证书' && <GradeGuides />}
+      {kind.includes('荣誉证书') && (
+        <img
+          alt=""
+          className={stock ? 'preprinted' : ''}
+          src={kind === '荣誉证书(定台)' ? teamAward : award}
+          style={box(0, 0, w, h)}
+        />
+      )}
       <Controls {...args} s={l.PageHeader} y={y} />
       <Controls {...args} s={l.ReportHeader} y={y + (l.PageHeader?.h || 0)} />
       {pages[number].map((item, i) => (
@@ -453,6 +499,31 @@ export default function Reports({ ev, g, edit, flash }) {
   const [round, setRound] = useState(Math.max(0, g.rounds.length - 1))
   const [options, set] = useState(g.reportOptions || {})
   const [page, show] = useState(0)
+  const [stock, setStock] = useState(true)
+  const [pictures, setPictures] = useState(() => new Map())
+  const urls = useRef(new Set())
+  useEffect(
+    () => () => {
+      for (const url of urls.current) URL.revokeObjectURL(url)
+    },
+    [],
+  )
+  function loadPictures(input, batch) {
+    const data = new Map(pictures)
+    for (const file of input.files) {
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) continue
+      const key = batch ? file.name.replace(/\.[^.]+$/, '') : null
+      if (data.has(key)) {
+        URL.revokeObjectURL(data.get(key))
+        urls.current.delete(data.get(key))
+      }
+      const url = URL.createObjectURL(file)
+      data.set(key, url)
+      urls.current.add(url)
+    }
+    input.value = ''
+    setPictures(data)
+  }
   const doc = documents[id],
     source = layouts[id],
     kind = source?.alias || id
@@ -462,7 +533,16 @@ export default function Reports({ ev, g, edit, flash }) {
   )
   const pages = useMemo(() => (model ? paginate(model) : []), [model])
   const qr = useMemo(() => codePath(options.url), [options.url])
-  const now = new Date().toLocaleString('zh-CN', { hour12: false })
+  const stamp = new Date(),
+    digits = (n) => String(n).padStart(2, '0')
+  const now =
+    stamp.getFullYear() +
+    '年' +
+    digits(stamp.getMonth() + 1) +
+    '月' +
+    digits(stamp.getDate()) +
+    '日 ' +
+    [stamp.getHours(), stamp.getMinutes(), stamp.getSeconds()].map(digits).join(':')
   const [w, h] = source?.paper || [21, 29.7]
   const actual = Math.min(page, Math.max(0, pages.length - 1))
   const personal = /证书|对局得分|等级分|积分卡/.test(kind)
@@ -572,13 +652,31 @@ export default function Reports({ ev, g, edit, flash }) {
       {!doc && (
         <div className="report-control">
           <details>
-            <summary>报表设置 · 裁判、编排长、主办单位和二维码</summary>
+            <summary>报表设置 · 裁判、主办单位、图片和二维码</summary>
             <div className="report-meta">
               {field('judge', '裁判长')}
               {field('director', '编排长')}
               {field('host', '主办单位')}
               {field('note', '对阵补充说明')}
               {field('url', '二维码链接', 'url')}
+              <label>
+                赛事标志
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => loadPictures(e.target, false)}
+                />
+              </label>
+              <label>
+                照片（以姓名命名）
+                <input
+                  type="file"
+                  multiple
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => loadPictures(e.target, true)}
+                />
+              </label>
+              <span>图片仅本次预览和打印使用，已选 {pictures.size} 张</span>
               <button
                 onClick={() => {
                   const { judge, director, host, note, url, staff } = options
@@ -592,6 +690,13 @@ export default function Reports({ ev, g, edit, flash }) {
             </div>
           </details>
           {kind === '桌号卡' && field('tables', '桌号数量', 'number', 1000)}
+          {kind === '段级位证书' && <p>套印专用。灰色提示仅供定位，打印时请放入相应空白证书。</p>}
+          {kind.includes('荣誉证书') && (
+            <label>
+              <input type="checkbox" checked={stock} onChange={(e) => setStock(e.target.checked)} />
+              使用预印证书纸，仅打印文字
+            </label>
+          )}
           {kind.includes('荣誉证书') && field('top', '打印至第几名', 'number', 10000)}
           {kind === '工作证' && (
             <textarea
@@ -647,7 +752,16 @@ export default function Reports({ ev, g, edit, flash }) {
         ) : (
           pages.map((_, i) => (
             <div key={i} className={i === actual ? 'report-current' : 'report-more'}>
-              <Sheet model={model} pages={pages} number={i} now={now} g={g} qr={qr} />
+              <Sheet
+                model={model}
+                pages={pages}
+                number={i}
+                now={now}
+                g={g}
+                qr={qr}
+                pictures={pictures}
+                stock={stock}
+              />
             </div>
           ))
         )}

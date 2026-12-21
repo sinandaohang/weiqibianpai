@@ -1258,3 +1258,6 @@ article button[aria-pressed='true'] {
  .report-canvas>div:last-child{break-after:auto}
  .form-paper:not(.sinan-doc){break-inside:avoid}
 }
+.grade-guides{font-size:10pt;color:#9d9d9d;font-family:SimSun,serif}
+.report-control>label{margin:8px 12px 0 0}
+@media print{.preprinted,.grade-guides{display:none!important}}

@@ -50,6 +50,8 @@ jobs:
             grep -o 'data-failure="[^"]*"' "$RUNNER_TEMP/login.html" || true
             exit 1
           }
+      - name: Verify printed PDF page counts and paper sizes
+        run: node tests/print.mjs
       - name: Check static configuration
         run: |
           grep -q 'weiqi_access_v1' dist/app.js

@@ -53,7 +53,11 @@ test('逐页渲染所有报表，检查空白模板、分页和打印边界', ()
       let all = ''
       for (const [number, items] of pages.entries()) {
         const html = render(Sheet, { model, number, pages, g: group, now: '2026' })
-        assert.doesNotMatch(html, /NaN|undefined|\[#|Infinity|StaticBox\d|２００６|丽水市/, id)
+        assert.doesNotMatch(
+          html.replace(/data:image[^"]+/g, ''),
+          /NaN|undefined|\[#|Infinity|StaticBox\d|２００６|丽水市/,
+          id,
+        )
         all += html
         for (const { batch, y, hasTail } of items) {
           const l = model.layout
